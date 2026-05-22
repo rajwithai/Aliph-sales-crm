@@ -44,6 +44,38 @@ router.get("/reminders", requireAuth, async (req, res): Promise<void> => {
   res.json(result);
 });
 
+router.post("/leads/:leadId/reminders", requireAuth, async (req, res): Promise<void> => {
+  const leadId = parseInt(String(req.params.leadId));
+  if (isNaN(leadId)) {
+    res.status(400).json({ error: "Invalid lead ID" });
+    return;
+  }
+
+  const { reminderType, dueAt } = req.body;
+  if (!reminderType) {
+    res.status(400).json({ error: "reminderType is required" });
+    return;
+  }
+
+  const [reminder] = await db.insert(remindersTable).values({
+    leadId,
+    ownerId: req.user!.id,
+    reminderType,
+    dueAt: dueAt ? new Date(dueAt) : undefined,
+    status: "pending",
+  }).returning();
+
+  const [lead] = await db.select({ fullName: leadsTable.fullName, organization: leadsTable.organization })
+    .from(leadsTable).where(eq(leadsTable.id, leadId));
+
+  res.status(201).json({
+    ...reminder,
+    leadName: lead?.fullName ?? "Unknown",
+    organization: lead?.organization ?? "",
+    ownerName: req.user!.name,
+  });
+});
+
 router.patch("/reminders/:id", requireAuth, async (req, res): Promise<void> => {
   const params = UpdateReminderParams.safeParse(req.params);
   if (!params.success) {

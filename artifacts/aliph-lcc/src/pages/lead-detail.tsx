@@ -1,43 +1,261 @@
-import { useGetLead, useUpdateLeadStage } from "@workspace/api-client-react";
-import { useParams } from "wouter";
+import { useState } from "react";
+import { useParams, useLocation } from "wouter";
+import {
+  useGetLead,
+  useUpdateLead,
+  useUpdateLeadStage,
+  useApplyQuickOutcome,
+  useCreateMeetingNote,
+  useCreateComment,
+  useCreateCommitment,
+  useUpdateCommitment,
+  useDeleteLead,
+  getGetLeadQueryKey,
+  getListLeadsQueryKey,
+  QuickOutcomeInputOutcome,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { customFetch } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertCircle, Phone, Mail, Linkedin, MapPin, Calendar, Clock } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useQueryClient } from "@tanstack/react-query";
-import { getGetLeadQueryKey } from "@workspace/api-client-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/components/auth-provider";
+import {
+  AlertCircle, Phone, Mail, Linkedin, MapPin, Calendar,
+  CheckCircle2, Circle, Clock, Plus, ChevronRight, Trash2, Bell,
+  FileText, MessageSquare, Target, Activity, Edit2,
+} from "lucide-react";
+
+const STAGES = [
+  "New Contact",
+  "First Conversation Done",
+  "Qualified",
+  "Need Discovery Meeting",
+  "Solution Fit Identified",
+  "Meeting Confirmed",
+  "Proposal / Demo Needed",
+  "Proposal Sent",
+  "Follow-up Required",
+  "Negotiation / Decision",
+  "Converted",
+  "Long-Term Nurture",
+  "Not Relevant / Closed",
+];
+
+const QUICK_OUTCOMES = [
+  { value: "interested", label: "Interested → Qualify" },
+  { value: "need_proposal", label: "Needs Proposal" },
+  { value: "need_demo", label: "Needs Demo" },
+  { value: "need_internal_discussion", label: "Needs Internal Discussion" },
+  { value: "asked_to_follow_up_later", label: "Follow Up Later" },
+  { value: "introduced_another_person", label: "Introduced Another Contact" },
+  { value: "converted", label: "Converted ✓" },
+  { value: "not_relevant", label: "Not Relevant / Close" },
+];
+
+const editSchema = z.object({
+  fullName: z.string().min(1),
+  organization: z.string().min(1),
+  role: z.string().min(1),
+  priority: z.enum(["hot", "warm", "normal", "low"]),
+  temperature: z.coerce.number().min(1).max(5),
+  leadType: z.string().min(1),
+  relationshipValue: z.string().min(1),
+  ownerId: z.coerce.number().min(1),
+  nextAction: z.string().optional(),
+  nextFollowupDate: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  linkedinUrl: z.string().optional(),
+  city: z.string().optional(),
+  notes: z.string().optional(),
+  estimatedValue: z.coerce.number().optional(),
+  opportunityType: z.string().optional(),
+  decisionRole: z.string().optional(),
+  influenceLevel: z.string().optional(),
+});
+
+const meetingNoteSchema = z.object({
+  meetingDate: z.string().min(1, "Date required"),
+  meetingType: z.string().min(1, "Type required"),
+  participants: z.string().optional(),
+  agendaDiscussed: z.string().optional(),
+  painPointsIdentified: z.string().optional(),
+  aliphServicesDiscussed: z.string().optional(),
+  opportunityType: z.string().optional(),
+  outcome: z.string().min(1, "Outcome required"),
+  nextStep: z.string().optional(),
+});
+
+const reminderSchema = z.object({
+  reminderType: z.string().min(1, "Reminder type required"),
+  dueAt: z.string().optional(),
+});
 
 export default function LeadDetail() {
   const { id } = useParams<{ id: string }>();
   const leadId = parseInt(id || "0");
   const queryClient = useQueryClient();
-  
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [editOpen, setEditOpen] = useState(false);
+  const [meetingOpen, setMeetingOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [newComment, setNewComment] = useState("");
+  const [newCommitment, setNewCommitment] = useState("");
+  const [newCommitmentDue, setNewCommitmentDue] = useState("");
+
   const { data: lead, isLoading } = useGetLead(leadId, {
-    query: {
-      enabled: !!leadId,
-      queryKey: getGetLeadQueryKey(leadId)
-    }
+    query: { enabled: !!leadId, queryKey: getGetLeadQueryKey(leadId) },
   });
 
-  const updateStage = useUpdateLeadStage({
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: getGetLeadQueryKey(leadId) });
+
+  const updateStage = useUpdateLeadStage({ mutation: { onSuccess: invalidate } });
+  const applyOutcome = useApplyQuickOutcome({ mutation: { onSuccess: invalidate } });
+  const updateLead = useUpdateLead({ mutation: { onSuccess: () => { invalidate(); setEditOpen(false); } } });
+  const deleteLead = useDeleteLead({
     mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetLeadQueryKey(leadId) })
-    }
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListLeadsQueryKey() });
+        setLocation("/leads");
+      },
+    },
+  });
+  const createMeeting = useCreateMeetingNote({
+    mutation: {
+      onSuccess: () => { invalidate(); setMeetingOpen(false); toast({ title: "Meeting note added" }); },
+    },
+  });
+  const createComment = useCreateComment({ mutation: { onSuccess: () => { invalidate(); setNewComment(""); } } });
+  const createCommitment = useCreateCommitment({
+    mutation: {
+      onSuccess: () => { invalidate(); setNewCommitment(""); setNewCommitmentDue(""); },
+    },
+  });
+  const updateCommitment = useUpdateCommitment({ mutation: { onSuccess: invalidate } });
+
+  const editForm = useForm<z.infer<typeof editSchema>>({ resolver: zodResolver(editSchema) });
+  const meetingForm = useForm<z.infer<typeof meetingNoteSchema>>({
+    resolver: zodResolver(meetingNoteSchema),
+    defaultValues: { meetingDate: new Date().toISOString().split("T")[0], meetingType: "Zoom / Google Meet" },
+  });
+  const reminderForm = useForm<z.infer<typeof reminderSchema>>({
+    resolver: zodResolver(reminderSchema),
+    defaultValues: { reminderType: "Follow-up call" },
   });
 
-  if (isLoading || !lead) return <div className="p-8"><Skeleton className="h-64 w-full" /></div>;
+  if (isLoading || !lead) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-16 w-96" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  const openEdit = () => {
+    editForm.reset({
+      fullName: lead.fullName,
+      organization: lead.organization,
+      role: lead.role,
+      priority: lead.priority as any,
+      temperature: lead.temperature,
+      leadType: lead.leadType,
+      relationshipValue: lead.relationshipValue,
+      ownerId: lead.ownerId,
+      nextAction: lead.nextAction ?? "",
+      nextFollowupDate: lead.nextFollowupDate ?? "",
+      phone: lead.phone ?? "",
+      email: lead.email ?? "",
+      linkedinUrl: lead.linkedinUrl ?? "",
+      city: lead.city ?? "",
+      notes: lead.notes ?? "",
+      estimatedValue: lead.estimatedValue ?? undefined,
+      opportunityType: lead.opportunityType ?? "",
+      decisionRole: lead.decisionRole ?? "",
+      influenceLevel: lead.influenceLevel ?? "",
+    });
+    setEditOpen(true);
+  };
+
+  const onEditSubmit = (data: z.infer<typeof editSchema>) => {
+    const payload: Record<string, unknown> = { ...data };
+    if (!payload.email) delete payload.email;
+    if (!payload.linkedinUrl) delete payload.linkedinUrl;
+    if (!payload.nextFollowupDate) delete payload.nextFollowupDate;
+    updateLead.mutate({ id: leadId, data: payload as any });
+  };
+
+  const onAddComment = () => {
+    if (!newComment.trim()) return;
+    createComment.mutate({ leadId, data: { text: newComment } });
+  };
+
+  const onAddCommitment = () => {
+    if (!newCommitment.trim()) return;
+    createCommitment.mutate({
+      leadId,
+      data: { description: newCommitment, dueDate: newCommitmentDue || undefined } as any,
+    });
+  };
+
+  const onAddReminder = async (data: z.infer<typeof reminderSchema>) => {
+    try {
+      await customFetch(`/api/leads/${leadId}/reminders`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      toast({ title: "Reminder set" });
+      setReminderOpen(false);
+      reminderForm.reset();
+    } catch {
+      toast({ title: "Failed to set reminder", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = () => {
+    if (confirm(`Delete ${lead.fullName}? This cannot be undone.`)) {
+      deleteLead.mutate({ id: leadId });
+    }
+  };
+
+  const priorityColors: Record<string, string> = {
+    hot: "text-red-500 border-red-500/40 bg-red-500/10",
+    warm: "text-amber-500 border-amber-500/40 bg-amber-500/10",
+    normal: "text-blue-400 border-blue-400/40 bg-blue-400/10",
+    low: "text-gray-400 border-gray-400/40 bg-gray-400/10",
+  };
+
+  const meetings = (lead as any).meetings ?? [];
+  const activities = (lead as any).activities ?? [];
+  const comments = (lead as any).comments ?? [];
+  const commitments = (lead as any).commitments ?? [];
 
   return (
-    <div className="space-y-6">
-      {lead.hasWarnings && lead.warningMessages && lead.warningMessages.length > 0 && (
-        <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive">
+    <div className="space-y-6 max-w-5xl mx-auto">
+      {lead.hasWarnings && (lead.warningMessages?.length ?? 0) > 0 && (
+        <Alert className="bg-amber-500/10 border-amber-500/30 text-amber-400">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Action Required</AlertTitle>
           <AlertDescription>
-            <ul className="list-disc pl-4 mt-2">
-              {lead.warningMessages.map((msg, i) => <li key={i}>{msg}</li>)}
+            <ul className="list-disc pl-4 mt-1 space-y-1">
+              {lead.warningMessages!.map((msg, i) => <li key={i}>{msg}</li>)}
             </ul>
           </AlertDescription>
         </Alert>
@@ -45,94 +263,444 @@ export default function LeadDetail() {
 
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight">{lead.fullName}</h1>
-            <Badge variant="outline" className="uppercase tracking-wider">{lead.priority}</Badge>
-            <Badge className="bg-primary/20 text-primary hover:bg-primary/30 border-0">
-              Temp: {lead.temperature}/5
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{lead.fullName}</h1>
+            <Badge variant="outline" className={`uppercase text-xs ${priorityColors[lead.priority]}`}>
+              {lead.priority}
+            </Badge>
+            <Badge variant="outline" className="text-primary border-primary/40 bg-primary/10">
+              {lead.temperature}/5 🔥
             </Badge>
           </div>
-          <p className="text-xl text-muted-foreground mt-1">
+          <p className="text-lg text-muted-foreground">
             {lead.role} <span className="text-primary font-medium">@ {lead.organization}</span>
           </p>
         </div>
-        
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm">Edit</Button>
-          <Button size="sm">Add Note</Button>
+
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={openEdit}>
+            <Edit2 className="w-3 h-3 mr-1" /> Edit
+          </Button>
+          <Dialog open={reminderOpen} onOpenChange={setReminderOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline">
+                <Bell className="w-3 h-3 mr-1" /> Remind
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Set Reminder</DialogTitle></DialogHeader>
+              <Form {...reminderForm}>
+                <form onSubmit={reminderForm.handleSubmit(onAddReminder)} className="space-y-4">
+                  <FormField control={reminderForm.control} name="reminderType" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reminder Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {["Follow-up call", "Send email", "WhatsApp message", "Schedule meeting", "Send proposal", "Check decision"].map(t => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={reminderForm.control} name="dueAt" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Due Date & Time (optional)</FormLabel>
+                      <FormControl><Input type="datetime-local" {...field} /></FormControl>
+                    </FormItem>
+                  )} />
+                  <Button type="submit" className="w-full">Set Reminder</Button>
+                </form>
+              </Form>
+            </DialogContent>
+          </Dialog>
+          {user?.role === "admin" && (
+            <Button size="sm" variant="destructive" onClick={handleDelete}>
+              <Trash2 className="w-3 h-3 mr-1" /> Delete
+            </Button>
+          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="md:col-span-2 border-border bg-card/50">
-          <CardHeader>
-            <CardTitle>Overview</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="text-sm text-muted-foreground">Stage</span>
-                <div className="font-medium">{lead.stage}</div>
-              </div>
-              <div>
-                <span className="text-sm text-muted-foreground">Lead Type</span>
-                <div className="font-medium">{lead.leadType}</div>
-              </div>
-              <div>
-                <span className="text-sm text-muted-foreground">Relationship Value</span>
-                <div className="font-medium">{lead.relationshipValue}</div>
-              </div>
-              <div>
-                <span className="text-sm text-muted-foreground">Owner</span>
-                <div className="font-medium">{lead.ownerName}</div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-border mt-4">
-              <span className="text-sm text-muted-foreground">Next Action</span>
-              <div className="font-medium text-lg text-primary">{lead.nextAction || "None set"}</div>
-              {lead.nextFollowupDate && (
-                <div className="text-sm text-amber-500 mt-1 flex items-center gap-1">
-                  <Calendar className="w-4 h-4" /> Due: {new Date(lead.nextFollowupDate).toLocaleDateString()}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border bg-card/50">
-          <CardHeader>
-            <CardTitle>Contact Info</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {lead.email && (
-              <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-muted-foreground" />
-                <a href={`mailto:${lead.email}`} className="text-sm hover:text-primary">{lead.email}</a>
-              </div>
-            )}
-            {lead.phone && (
-              <div className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-muted-foreground" />
-                <a href={`tel:${lead.phone}`} className="text-sm hover:text-primary">{lead.phone}</a>
-              </div>
-            )}
-            {lead.linkedinUrl && (
-              <div className="flex items-center gap-2">
-                <Linkedin className="w-4 h-4 text-muted-foreground" />
-                <a href={lead.linkedinUrl} target="_blank" rel="noreferrer" className="text-sm hover:text-primary">LinkedIn Profile</a>
-              </div>
-            )}
-            {lead.city && (
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-muted-foreground" />
-                <span className="text-sm">{lead.city}</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="flex flex-col md:flex-row gap-4 items-start md:items-center p-4 bg-card border border-border rounded-lg">
+        <div className="flex-1">
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Current Stage</p>
+          <Select
+            value={lead.stage}
+            onValueChange={(stage) => updateStage.mutate({ id: leadId, data: { stage } })}
+          >
+            <SelectTrigger className="w-full md:w-72 border-primary/40 text-primary font-medium">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex-1">
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Quick Outcome</p>
+          <Select
+            value=""
+            onValueChange={(outcome) => {
+              applyOutcome.mutate({ id: leadId, data: { outcome: outcome as QuickOutcomeInputOutcome } });
+              toast({ title: "Outcome applied — stage updated" });
+            }}
+          >
+            <SelectTrigger className="w-full md:w-64">
+              <SelectValue placeholder="Apply outcome…" />
+            </SelectTrigger>
+            <SelectContent>
+              {QUICK_OUTCOMES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="w-full flex flex-wrap h-auto bg-card border border-border">
+          <TabsTrigger value="overview" className="flex items-center gap-1">
+            <Target className="w-3 h-3" /> Overview
+          </TabsTrigger>
+          <TabsTrigger value="meetings" className="flex items-center gap-1">
+            <FileText className="w-3 h-3" /> Notes {meetings.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{meetings.length}</Badge>}
+          </TabsTrigger>
+          <TabsTrigger value="activity" className="flex items-center gap-1">
+            <Activity className="w-3 h-3" /> Activity {activities.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{activities.length}</Badge>}
+          </TabsTrigger>
+          <TabsTrigger value="comments" className="flex items-center gap-1">
+            <MessageSquare className="w-3 h-3" /> Comments {comments.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{comments.length}</Badge>}
+          </TabsTrigger>
+          <TabsTrigger value="commitments" className="flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3" /> Commitments {commitments.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{commitments.length}</Badge>}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-4 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="md:col-span-2 border-border bg-card/50">
+              <CardHeader><CardTitle className="text-base">Pipeline Info</CardTitle></CardHeader>
+              <CardContent className="grid grid-cols-2 gap-4 text-sm">
+                {[
+                  ["Lead Type", lead.leadType],
+                  ["Relationship Value", lead.relationshipValue],
+                  ["Owner", lead.ownerName],
+                  ["Source", lead.source],
+                  ["Opportunity Type", lead.opportunityType],
+                  ["Decision Role", lead.decisionRole],
+                  ["Influence Level", lead.influenceLevel],
+                  ["Est. Value", lead.estimatedValue ? `SAR ${Number(lead.estimatedValue).toLocaleString()}` : "—"],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <span className="text-muted-foreground block">{label}</span>
+                    <span className="font-medium">{value || "—"}</span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <div className="space-y-4">
+              <Card className="border-border bg-card/50">
+                <CardHeader className="pb-2"><CardTitle className="text-base">Next Action</CardTitle></CardHeader>
+                <CardContent className="text-sm space-y-2">
+                  <div className="font-medium text-primary">{lead.nextAction || "None set"}</div>
+                  {lead.nextFollowupDate && (
+                    <div className="flex items-center gap-1 text-amber-400">
+                      <Calendar className="w-3 h-3" />
+                      {new Date(lead.nextFollowupDate).toLocaleDateString("en-SA", { day: "numeric", month: "short", year: "numeric" })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border bg-card/50">
+                <CardHeader className="pb-2"><CardTitle className="text-base">Contact</CardTitle></CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  {lead.email && <a href={`mailto:${lead.email}`} className="flex items-center gap-2 hover:text-primary"><Mail className="w-3 h-3 text-muted-foreground" />{lead.email}</a>}
+                  {lead.phone && <a href={`tel:${lead.phone}`} className="flex items-center gap-2 hover:text-primary"><Phone className="w-3 h-3 text-muted-foreground" />{lead.phone}</a>}
+                  {lead.linkedinUrl && <a href={lead.linkedinUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:text-primary"><Linkedin className="w-3 h-3 text-muted-foreground" />LinkedIn</a>}
+                  {lead.city && <div className="flex items-center gap-2 text-muted-foreground"><MapPin className="w-3 h-3" />{lead.city}</div>}
+                  {!lead.email && !lead.phone && !lead.linkedinUrl && <span className="text-muted-foreground">No contact info</span>}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          {lead.notes && (
+            <Card className="border-border bg-card/50">
+              <CardHeader className="pb-2"><CardTitle className="text-base">Notes</CardTitle></CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">{lead.notes}</p>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="meetings" className="mt-4 space-y-4">
+          <div className="flex justify-end">
+            <Dialog open={meetingOpen} onOpenChange={setMeetingOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm"><Plus className="w-4 h-4 mr-1" /> Add Meeting Note</Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader><DialogTitle>Add Meeting Note</DialogTitle></DialogHeader>
+                <Form {...meetingForm}>
+                  <form onSubmit={meetingForm.handleSubmit((data) =>
+                    createMeeting.mutate({ leadId, data: data as any })
+                  )} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField control={meetingForm.control} name="meetingDate" render={({ field }) => (
+                        <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                      )} />
+                      <FormField control={meetingForm.control} name="meetingType" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Type</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>
+                              {["In-person meeting", "Zoom / Google Meet", "Phone call", "WhatsApp call", "Teams", "Other"].map(t => (
+                                <SelectItem key={t} value={t}>{t}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                    </div>
+                    <FormField control={meetingForm.control} name="participants" render={({ field }) => (
+                      <FormItem><FormLabel>Participants</FormLabel><FormControl><Input placeholder="Names present" {...field} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={meetingForm.control} name="agendaDiscussed" render={({ field }) => (
+                      <FormItem><FormLabel>What was discussed</FormLabel><FormControl><Textarea className="min-h-[80px]" {...field} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={meetingForm.control} name="painPointsIdentified" render={({ field }) => (
+                      <FormItem><FormLabel>Pain Points / Needs</FormLabel><FormControl><Textarea className="min-h-[60px]" {...field} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={meetingForm.control} name="outcome" render={({ field }) => (
+                      <FormItem><FormLabel>Outcome *</FormLabel><FormControl><Input placeholder="e.g. Interested, wants proposal" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={meetingForm.control} name="nextStep" render={({ field }) => (
+                      <FormItem><FormLabel>Next Step</FormLabel><FormControl><Input placeholder="e.g. Send proposal by Thursday" {...field} /></FormControl></FormItem>
+                    )} />
+                    <Button type="submit" className="w-full" disabled={createMeeting.isPending}>
+                      {createMeeting.isPending ? "Saving…" : "Save Note"}
+                    </Button>
+                  </form>
+                </Form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {meetings.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">No meeting notes yet.</div>
+          ) : (
+            <div className="space-y-4">
+              {meetings.map((m: any) => (
+                <Card key={m.id} className="border-border bg-card/50">
+                  <CardContent className="pt-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{m.meetingType}</Badge>
+                        <span className="text-sm font-medium text-primary">
+                          {new Date(m.meetingDate).toLocaleDateString("en-SA", { day: "numeric", month: "long", year: "numeric" })}
+                        </span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">by {m.createdByName}</span>
+                    </div>
+                    {m.participants && <p className="text-xs text-muted-foreground">👥 {m.participants}</p>}
+                    {m.agendaDiscussed && (
+                      <div><p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Discussed</p><p className="text-sm">{m.agendaDiscussed}</p></div>
+                    )}
+                    {m.painPointsIdentified && (
+                      <div><p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Pain Points</p><p className="text-sm">{m.painPointsIdentified}</p></div>
+                    )}
+                    {m.outcome && (
+                      <div className="bg-primary/10 border border-primary/20 rounded p-2">
+                        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Outcome</p>
+                        <p className="text-sm font-medium">{m.outcome}</p>
+                      </div>
+                    )}
+                    {m.nextStep && (
+                      <div className="flex items-center gap-2 text-sm text-amber-400">
+                        <ChevronRight className="w-3 h-3" /> {m.nextStep}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="activity" className="mt-4">
+          {activities.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">No activity recorded yet.</div>
+          ) : (
+            <div className="relative space-y-0">
+              {activities.map((a: any, i: number) => (
+                <div key={a.id} className="flex gap-4 group">
+                  <div className="flex flex-col items-center">
+                    <div className="w-2 h-2 rounded-full bg-primary mt-2 shrink-0" />
+                    {i < activities.length - 1 && <div className="w-px flex-1 bg-border mt-1" />}
+                  </div>
+                  <div className={`pb-4 ${i < activities.length - 1 ? "" : ""}`}>
+                    <p className="text-sm">{a.description}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {a.createdByName} · {new Date(a.createdAt).toLocaleString("en-SA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="comments" className="mt-4 space-y-4">
+          <div className="space-y-3">
+            {comments.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">No comments yet.</div>
+            ) : (
+              comments.map((c: any) => (
+                <div key={c.id} className="flex gap-3">
+                  <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                    {c.authorName?.charAt(0)}
+                  </div>
+                  <div className="flex-1 bg-card border border-border rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-medium">{c.authorName}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(c.createdAt).toLocaleDateString("en-SA", { day: "numeric", month: "short" })}
+                      </span>
+                    </div>
+                    <p className="text-sm">{c.content}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Textarea
+              placeholder="Add a comment…"
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              className="min-h-[80px] flex-1"
+              onKeyDown={(e) => { if (e.key === "Enter" && e.ctrlKey) onAddComment(); }}
+            />
+          </div>
+          <Button onClick={onAddComment} disabled={!newComment.trim() || createComment.isPending} size="sm">
+            <Plus className="w-3 h-3 mr-1" /> Add Comment
+          </Button>
+        </TabsContent>
+
+        <TabsContent value="commitments" className="mt-4 space-y-4">
+          {commitments.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">No commitments tracked yet.</div>
+          ) : (
+            <div className="space-y-2">
+              {commitments.map((c: any) => (
+                <div key={c.id} className={`flex items-start gap-3 p-3 rounded-lg border ${c.status === "done" ? "border-primary/20 bg-primary/5 opacity-70" : "border-border bg-card/50"}`}>
+                  <button
+                    onClick={() => updateCommitment.mutate({ leadId, id: c.id, data: { status: c.status === "done" ? "pending" : "done" } })}
+                    className="mt-0.5 shrink-0 text-muted-foreground hover:text-primary"
+                  >
+                    {c.status === "done" ? <CheckCircle2 className="w-4 h-4 text-primary" /> : <Circle className="w-4 h-4" />}
+                  </button>
+                  <div className="flex-1">
+                    <p className={`text-sm ${c.status === "done" ? "line-through text-muted-foreground" : ""}`}>{c.description}</p>
+                    {c.dueDate && (
+                      <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3 h-3" /> Due: {new Date(c.dueDate).toLocaleDateString("en-SA")}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-0.5">by {c.createdByName}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input
+              placeholder="New commitment or action item…"
+              value={newCommitment}
+              onChange={(e) => setNewCommitment(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") onAddCommitment(); }}
+              className="flex-1"
+            />
+            <Input
+              type="date"
+              value={newCommitmentDue}
+              onChange={(e) => setNewCommitmentDue(e.target.value)}
+              className="w-36"
+            />
+            <Button onClick={onAddCommitment} disabled={!newCommitment.trim()} size="sm">
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Edit Lead</DialogTitle></DialogHeader>
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={editForm.control} name="fullName" render={({ field }) => (
+                  <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={editForm.control} name="organization" render={({ field }) => (
+                  <FormItem><FormLabel>Organization</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={editForm.control} name="role" render={({ field }) => (
+                  <FormItem><FormLabel>Role</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={editForm.control} name="priority" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Priority</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        {["hot","warm","normal","low"].map(p => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+                <FormField control={editForm.control} name="temperature" render={({ field }) => (
+                  <FormItem><FormLabel>Temperature (1-5)</FormLabel><FormControl><Input type="number" min={1} max={5} {...field} /></FormControl></FormItem>
+                )} />
+                <FormField control={editForm.control} name="estimatedValue" render={({ field }) => (
+                  <FormItem><FormLabel>Est. Value (SAR)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                )} />
+                <FormField control={editForm.control} name="email" render={({ field }) => (
+                  <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl></FormItem>
+                )} />
+                <FormField control={editForm.control} name="phone" render={({ field }) => (
+                  <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                )} />
+                <FormField control={editForm.control} name="city" render={({ field }) => (
+                  <FormItem><FormLabel>City</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                )} />
+                <FormField control={editForm.control} name="nextFollowupDate" render={({ field }) => (
+                  <FormItem><FormLabel>Follow-up Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl></FormItem>
+                )} />
+              </div>
+              <FormField control={editForm.control} name="nextAction" render={({ field }) => (
+                <FormItem><FormLabel>Next Action</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+              )} />
+              <FormField control={editForm.control} name="notes" render={({ field }) => (
+                <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea className="min-h-[80px]" {...field} /></FormControl></FormItem>
+              )} />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={updateLead.isPending}>
+                  {updateLead.isPending ? "Saving…" : "Save Changes"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
