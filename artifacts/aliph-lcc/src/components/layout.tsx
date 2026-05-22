@@ -3,7 +3,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Link, useLocation } from "wouter";
 import {
   LogOut, LayoutDashboard, Target, Users, Trello,
-  CalendarClock, Bell, BarChart3, Settings, ShieldAlert, Menu, X, Plus,
+  CalendarClock, Bell, BarChart3, Settings, ShieldAlert, Menu,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { QuickAddLead } from "./quick-add-lead";
@@ -99,14 +99,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
           <DialogContent className="sm:max-w-[280px] h-full max-h-screen p-0 m-0 ml-0 sm:ml-auto rounded-none border-l border-border bg-card flex flex-col" style={{ position: "fixed", top: 0, left: 0, height: "100vh", maxWidth: "280px" }}>
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <div>
-                <h2 className="font-bold text-primary">ALIPH</h2>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Command Center</p>
-              </div>
-              <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)}>
-                <X className="w-4 h-4" />
-              </Button>
+            <div className="p-4 border-b border-border pr-12">
+              <h2 className="font-bold text-primary">ALIPH</h2>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Command Center</p>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3">

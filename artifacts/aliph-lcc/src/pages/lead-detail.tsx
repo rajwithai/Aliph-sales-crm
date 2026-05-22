@@ -124,31 +124,16 @@ export default function LeadDetail() {
     query: { enabled: !!leadId, queryKey: getGetLeadQueryKey(leadId) },
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: getGetLeadQueryKey(leadId) });
+  const refetch = () => queryClient.refetchQueries({ queryKey: getGetLeadQueryKey(leadId) });
 
-  const updateStage = useUpdateLeadStage({ mutation: { onSuccess: invalidate } });
-  const applyOutcome = useApplyQuickOutcome({ mutation: { onSuccess: invalidate } });
-  const updateLead = useUpdateLead({ mutation: { onSuccess: () => { invalidate(); setEditOpen(false); } } });
-  const deleteLead = useDeleteLead({
-    mutation: {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListLeadsQueryKey() });
-        setLocation("/leads");
-      },
-    },
-  });
-  const createMeeting = useCreateMeetingNote({
-    mutation: {
-      onSuccess: () => { invalidate(); setMeetingOpen(false); toast({ title: "Meeting note added" }); },
-    },
-  });
-  const createComment = useCreateComment({ mutation: { onSuccess: () => { invalidate(); setNewComment(""); } } });
-  const createCommitment = useCreateCommitment({
-    mutation: {
-      onSuccess: () => { invalidate(); setNewCommitment(""); setNewCommitmentDue(""); },
-    },
-  });
-  const updateCommitment = useUpdateCommitment({ mutation: { onSuccess: invalidate } });
+  const updateStage = useUpdateLeadStage();
+  const applyOutcome = useApplyQuickOutcome();
+  const updateLead = useUpdateLead();
+  const deleteLead = useDeleteLead();
+  const createMeeting = useCreateMeetingNote();
+  const createComment = useCreateComment();
+  const createCommitment = useCreateCommitment();
+  const updateCommitment = useUpdateCommitment();
 
   const editForm = useForm<z.infer<typeof editSchema>>({ resolver: zodResolver(editSchema) });
   const meetingForm = useForm<z.infer<typeof meetingNoteSchema>>({
@@ -199,20 +184,25 @@ export default function LeadDetail() {
     if (!payload.email) delete payload.email;
     if (!payload.linkedinUrl) delete payload.linkedinUrl;
     if (!payload.nextFollowupDate) delete payload.nextFollowupDate;
-    updateLead.mutate({ id: leadId, data: payload as any });
+    updateLead.mutate({ id: leadId, data: payload as any }, {
+      onSuccess: () => { refetch(); setEditOpen(false); },
+    });
   };
 
   const onAddComment = () => {
     if (!newComment.trim()) return;
-    createComment.mutate({ leadId, data: { text: newComment } });
+    createComment.mutate({ leadId, data: { text: newComment } }, {
+      onSuccess: () => { refetch(); setNewComment(""); },
+      onError: () => toast({ title: "Failed to add comment", variant: "destructive" }),
+    });
   };
 
   const onAddCommitment = () => {
     if (!newCommitment.trim()) return;
-    createCommitment.mutate({
-      leadId,
-      data: { description: newCommitment, dueDate: newCommitmentDue || undefined } as any,
-    });
+    createCommitment.mutate(
+      { leadId, data: { description: newCommitment, dueDate: newCommitmentDue || undefined } as any },
+      { onSuccess: () => { refetch(); setNewCommitment(""); setNewCommitmentDue(""); } },
+    );
   };
 
   const onAddReminder = async (data: z.infer<typeof reminderSchema>) => {
@@ -231,7 +221,12 @@ export default function LeadDetail() {
 
   const handleDelete = () => {
     if (confirm(`Delete ${lead.fullName}? This cannot be undone.`)) {
-      deleteLead.mutate({ id: leadId });
+      deleteLead.mutate({ id: leadId }, {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListLeadsQueryKey() });
+          setLocation("/leads");
+        },
+      });
     }
   };
 
@@ -329,7 +324,7 @@ export default function LeadDetail() {
           <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Current Stage</p>
           <Select
             value={lead.stage}
-            onValueChange={(stage) => updateStage.mutate({ id: leadId, data: { stage } })}
+            onValueChange={(stage) => updateStage.mutate({ id: leadId, data: { stage } }, { onSuccess: refetch })}
           >
             <SelectTrigger className="w-full md:w-72 border-primary/40 text-primary font-medium">
               <SelectValue />
@@ -344,8 +339,10 @@ export default function LeadDetail() {
           <Select
             value=""
             onValueChange={(outcome) => {
-              applyOutcome.mutate({ id: leadId, data: { outcome: outcome as QuickOutcomeInputOutcome } });
-              toast({ title: "Outcome applied — stage updated" });
+              applyOutcome.mutate(
+                { id: leadId, data: { outcome: outcome as QuickOutcomeInputOutcome } },
+                { onSuccess: () => { refetch(); toast({ title: "Outcome applied — stage updated" }); } },
+              );
             }}
           >
             <SelectTrigger className="w-full md:w-64">
@@ -447,7 +444,9 @@ export default function LeadDetail() {
                 <DialogHeader><DialogTitle>Add Meeting Note</DialogTitle></DialogHeader>
                 <Form {...meetingForm}>
                   <form onSubmit={meetingForm.handleSubmit((data) =>
-                    createMeeting.mutate({ leadId, data: data as any })
+                    createMeeting.mutate({ leadId, data: data as any }, {
+                      onSuccess: () => { refetch(); setMeetingOpen(false); toast({ title: "Meeting note added" }); },
+                    })
                   )} className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <FormField control={meetingForm.control} name="meetingDate" render={({ field }) => (
@@ -601,7 +600,10 @@ export default function LeadDetail() {
               {commitments.map((c: any) => (
                 <div key={c.id} className={`flex items-start gap-3 p-3 rounded-lg border ${c.status === "done" ? "border-primary/20 bg-primary/5 opacity-70" : "border-border bg-card/50"}`}>
                   <button
-                    onClick={() => updateCommitment.mutate({ leadId, id: c.id, data: { status: c.status === "done" ? "pending" : "done" } })}
+                    onClick={() => updateCommitment.mutate(
+                      { leadId, id: c.id, data: { status: c.status === "done" ? "pending" : "done" } },
+                      { onSuccess: refetch }
+                    )}
                     className="mt-0.5 shrink-0 text-muted-foreground hover:text-primary"
                   >
                     {c.status === "done" ? <CheckCircle2 className="w-4 h-4 text-primary" /> : <Circle className="w-4 h-4" />}
