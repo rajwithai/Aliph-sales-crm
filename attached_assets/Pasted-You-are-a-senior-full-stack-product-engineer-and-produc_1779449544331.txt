@@ -1,0 +1,894 @@
+You are a senior full-stack product engineer and product architect.
+
+Build a clean, modern, production-ready web application called:
+
+“Aliph Lead Command Center”
+
+Context:
+Aliph is a Saudi-focused AI services and sovereign AI company. The founders and partners are actively meeting prospects, investors, consultants, government/semi-government contacts, enterprise decision-makers, referral partners, and business owners in Riyadh.
+
+The current problem:
+The team is meeting many people but needs a simple, sharp system to manage:
+- Who they met
+- What was discussed
+- What opportunity exists
+- What stage the lead is in
+- Who owns the relationship
+- What the next action is
+- When the next follow-up should happen
+- What commitments were made
+- Which documents were shared
+- Which meetings are confirmed
+- Which leads are stuck or getting ignored
+
+Important Product Philosophy:
+Do NOT build a complex CRM.
+Build a lightweight founder-led sales cockpit.
+
+The app should help the team answer every morning:
+1. Who should I follow up with today?
+2. Which leads are hot?
+3. Which meetings are confirmed?
+4. Which leads are stuck?
+5. Who owns each relationship?
+6. What exactly is the next action?
+7. Which meetings or proposals can turn into business this week?
+
+The app must require very little data entry.
+The app must force action.
+No active lead should exist without an owner, next action, follow-up date, and priority.
+
+Tech Stack:
+Use:
+- Next.js
+- TypeScript
+- Tailwind CSS
+- Supabase or PostgreSQL
+- Prisma if using PostgreSQL
+- Authentication with email/password
+- Role-based access
+- Responsive UI for desktop and mobile browser
+
+Design Style:
+- Clean executive dashboard
+- Dark/navy theme
+- White text with emerald/cyan accents
+- Premium Saudi enterprise feel
+- Minimal clicks
+- Fast forms
+- No clutter
+- Mobile-friendly
+- Founder/operator productivity focus
+
+User Roles:
+
+1. Admin / Founder
+- Can see all leads
+- Can create/edit/delete leads
+- Can assign owners
+- Can manage users
+- Can update stages
+- Can view reports
+
+2. Partner
+- Can create leads
+- Can update assigned leads
+- Can add meeting notes
+- Can add comments
+- Can update next actions and follow-ups
+
+3. Viewer
+- Can view leads, dashboard, reports, and activity
+- Cannot edit critical fields
+
+Core Pages:
+1. Login Page
+2. Dashboard
+3. Today’s Command Center
+4. Leads List
+5. Lead Detail Page
+6. Quick Add Lead Modal/Page
+7. Lead Stage Board / Kanban View
+8. Follow-ups Page
+9. Meetings Page
+10. Reports Page
+11. Team / Users Page
+12. Settings Page
+
+Main Dashboard:
+Create dashboard cards for:
+- Total leads
+- Hot leads
+- Follow-ups due today
+- Overdue follow-ups
+- Meetings this week
+- Converted leads
+- Long-term nurture leads
+- Closed leads
+- Leads by owner
+- Leads by stage
+
+Dashboard sections:
+- Today’s Follow-ups
+- Overdue Follow-ups
+- Hot Leads
+- Recently Updated Leads
+- Leads With No Next Action
+- Proposals Waiting for Response
+
+Today’s Command Center:
+Create a focused page for daily execution.
+
+It should show:
+- Today’s follow-ups
+- Overdue follow-ups
+- Meetings today
+- Hot leads
+- Stuck leads
+- Proposals waiting for response
+- Leads with no next action
+- Top 5 recommended actions today
+
+The “Top 5 Recommended Actions Today” should be calculated using:
+- Hot priority first
+- Overdue follow-ups
+- Proposal sent but no response
+- Meeting confirmed soon
+- Leads stuck for more than 7 days
+- Qualified leads without discovery meeting
+
+Lead Fields:
+
+Required:
+- Full name
+- Organization / company
+- Role / title
+- Lead type
+- Lead stage
+- Lead owner
+- Priority
+- Lead temperature
+- Relationship value
+- Next action
+- Next follow-up date
+
+Optional:
+- Phone
+- Email
+- LinkedIn URL
+- City
+- Source
+- Tags
+- Estimated opportunity value
+- Notes
+
+Lead Type Options:
+- Enterprise Prospect
+- Investor
+- Strategic Partner
+- Consultant
+- Government / Semi-Government
+- Referral Source
+- Vendor / Enabler
+- Influencer / Network
+- Other
+
+Lead Stage Options:
+Use these exact stages:
+
+1. New Contact
+Meaning: Person added but no serious discussion yet.
+
+2. First Conversation Done
+Meaning: Initial discussion happened. Need to judge relevance.
+
+3. Qualified
+Meaning: Person has clear business relevance, budget, influence, access, or strong network value.
+
+4. Need Discovery Meeting
+Meaning: We need a deeper meeting to understand pain point or opportunity.
+
+5. Solution Fit Identified
+Meaning: We know which Aliph service/product can help them.
+
+6. Meeting Confirmed
+Meaning: A meeting/call/demo/discovery session is scheduled.
+
+7. Proposal / Demo Needed
+Meaning: Need to send proposal, deck, demo, or use case.
+
+8. Proposal Sent
+Meaning: Proposal or company profile has been shared.
+
+9. Follow-up Required
+Meaning: Waiting for response or next discussion.
+
+10. Negotiation / Decision
+Meaning: Pricing, scope, pilot, partnership, or decision discussion is active.
+
+11. Converted
+Meaning: Became client, paid pilot, investor, serious partner, or confirmed business opportunity.
+
+12. Long-Term Nurture
+Meaning: Not immediate, but useful relationship for future.
+
+13. Not Relevant / Closed
+Meaning: No need to pursue now.
+
+Priority Options:
+- Hot
+- Warm
+- Normal
+- Low
+
+Lead Temperature:
+Use a simple 1 to 5 score.
+
+1 = Low value
+2 = Weak or unclear
+3 = Useful but needs nurturing
+4 = Strong opportunity
+5 = Very hot / immediate business potential
+
+Lead Source Options:
+- Event
+- LinkedIn
+- Referral
+- Direct Meeting
+- WhatsApp
+- Cold Outreach
+- Existing Network
+- Other
+
+Next Action Options:
+- Send company profile
+- Send proposal
+- Send WhatsApp message
+- Send LinkedIn message
+- Send email
+- Schedule discovery call
+- Schedule demo
+- Arrange partner meeting
+- Ask for referral
+- Prepare proposal
+- Wait for response
+- Follow up
+- Add calendar meeting
+- Close lead
+- Other
+
+Relationship Value Options:
+- Can become client
+- Can introduce client
+- Can influence decision
+- Can invest
+- Can partner
+- Can provide market knowledge
+- Low value
+
+Decision Role Options:
+- Decision Maker
+- Influencer
+- Recommender
+- Gatekeeper
+- Investor
+- Connector
+- Unknown
+
+Influence Level Options:
+- High
+- Medium
+- Low
+- Unknown
+
+Opportunity Type Options:
+- Sovereign AI Chat
+- Private Enterprise AI
+- GRC AI Agents
+- Healthcare AI
+- AI Enablement / Training
+- Custom AI Agent Development
+- Data Privacy / AI Governance
+- Investor / Funding
+- Partnership
+- Referral
+- Other
+
+Validation Rules:
+- Every active lead must have:
+  - Owner
+  - Priority
+  - Lead temperature
+  - Next action
+  - Next follow-up date
+
+- Do not require next action or next follow-up date for:
+  - Converted
+  - Not Relevant / Closed
+  - Long-Term Nurture
+
+- Show warning if an active lead has no next action.
+- Show warning if an active lead has no follow-up date.
+- Show warning if a hot lead has not been updated for 3 days.
+- Show warning if a proposal was sent but no response was recorded after 2 days.
+- Show warning if a lead is stuck in the same stage for more than 7 days.
+
+Quick Add Lead:
+Create a “Quick Add Lead” button always visible.
+
+Quick Add form should ask only:
+- Name
+- Company
+- Role
+- Phone or LinkedIn
+- Lead type
+- Priority
+- Lead temperature
+- Relationship value
+- Short note
+- Next action
+- Follow-up date
+- Owner
+
+The form must be fast, simple, and mobile-friendly.
+
+Lead Detail Page:
+Each lead detail page should show:
+- Lead summary card
+- Current stage
+- Priority
+- Lead temperature
+- Relationship value
+- Owner
+- Next action
+- Next follow-up date
+- Contact details
+- Opportunity type
+- Decision role
+- Influence level
+- Notes
+- Meeting history
+- Comments
+- Commitments
+- Documents shared
+- Activity timeline
+- Attachments/links section
+
+Quick actions on lead detail page:
+- Add meeting note
+- Change stage
+- Update next action
+- Set follow-up date
+- Mark as hot
+- Mark converted
+- Mark closed
+- Assign to partner
+- Add calendar event
+- Copy WhatsApp message
+- Copy LinkedIn message
+- Copy email message
+
+Meeting Notes:
+A lead can have multiple meeting notes.
+
+Meeting note fields:
+- Meeting date
+- Meeting type
+- Participants
+- Agenda discussed
+- Pain points identified
+- Aliph services discussed
+- Opportunity type
+- Key decision-maker status
+- Outcome
+- Next step
+- Created by
+
+Meeting Type Options:
+- In-person meeting
+- Phone call
+- WhatsApp discussion
+- LinkedIn chat
+- Zoom / Google Meet
+- Event conversation
+- Referral conversation
+- Internal review
+
+One-Click Post-Meeting Update:
+After a meeting, provide quick outcome buttons:
+- Interested
+- Need Proposal
+- Need Demo
+- Need Internal Discussion
+- Asked to Follow Up Later
+- Introduced Another Person
+- Not Relevant
+- Converted
+
+Based on the selected outcome, suggest:
+- Updated lead stage
+- Next action
+- Follow-up date
+
+Example:
+If outcome = Need Proposal:
+- Suggested stage: Proposal / Demo Needed
+- Suggested next action: Send proposal
+- Suggested follow-up date: Tomorrow
+
+Activity Timeline:
+Every important change should be recorded automatically:
+- Lead created
+- Stage changed
+- Owner changed
+- Meeting note added
+- Comment added
+- Next action updated
+- Follow-up date changed
+- Priority changed
+- Lead temperature changed
+- Calendar meeting added
+- Document shared
+- Commitment added
+- Converted
+- Closed
+
+Show newest activity first.
+
+Follow-up System:
+This is one of the most important features.
+
+Every active lead must have:
+- Next action
+- Next follow-up date
+- Owner
+
+Follow-up page should show:
+- My follow-ups
+- All follow-ups
+- Due today
+- Overdue
+- Upcoming in 3 days
+- Hot leads only
+- No next action assigned
+
+Use labels:
+- Red for overdue
+- Amber for due today
+- Blue/green for upcoming
+
+Reminder System:
+Create in-app reminders for:
+- Follow-up due today
+- Follow-up overdue
+- Meeting tomorrow
+- Meeting in 1 hour
+- Hot lead not updated for 3 days
+- Proposal sent but no response for 2 days
+- Lead stuck in same stage for more than 7 days
+- Active lead missing next action
+- Active lead missing follow-up date
+
+Reminder fields:
+- Lead
+- Owner
+- Reminder type
+- Due date/time
+- Status: Pending / Done / Snoozed / Dismissed
+
+Later-ready reminder channels:
+- Email
+- WhatsApp
+- Calendar notification
+
+For v1, implement in-app reminders only.
+
+Calendar Integration:
+When a meeting is confirmed, allow user to create a calendar event from the lead record.
+
+Do not make complex Google Calendar integration mandatory in v1.
+Implement one of these:
+Option A: Generate downloadable .ics calendar file.
+Option B: Use Google Calendar event URL.
+Option C: If OAuth is already configured, create Google Calendar event.
+
+Calendar event fields:
+- Title: Aliph Meeting - [Company] - [Person Name]
+- Meeting type
+- Date/time
+- Location or meeting link
+- Internal participants
+- External participants
+- Agenda
+- Current lead stage
+- Lead owner
+- Desired meeting outcome
+- Lead detail page URL
+
+Meeting Type Options for Calendar:
+- Discovery Meeting
+- Demo
+- Investor Meeting
+- Partner Meeting
+- Follow-up Call
+- Internal Review
+
+Commitment Tracker:
+Track commitments from both sides.
+
+Commitment fields:
+- Lead ID
+- Commitment type: We promised / They promised
+- Description
+- Owner
+- Due date
+- Status: Pending / Done / Delayed / Cancelled
+- Created by
+- Created date
+
+Examples:
+We promised:
+- Send company profile
+- Share GRC use case
+- Arrange demo
+- Introduce CTO
+- Send pricing
+
+They promised:
+- Share contact of CIO
+- Discuss internally
+- Send NDA
+- Confirm meeting slot
+- Review proposal
+
+Documents Shared Tracker:
+Track documents shared with each lead.
+
+Document options:
+- Company Profile
+- Pitch Deck
+- GRC Deck
+- Healthcare Deck
+- Proposal
+- Pricing
+- Demo Link
+- Case Study
+- NDA
+- Other
+
+Document shared fields:
+- Lead ID
+- Document name
+- Document type
+- Sent date
+- Sent by
+- Shared through: WhatsApp / Email / LinkedIn / In-person
+- Response received: Yes / No
+- Notes
+
+Relationship Map:
+Each lead should support:
+- Introduced by
+- Connected to
+- Can introduce us to
+- Decision role
+- Influence level
+- Relationship value
+
+This is important because many Riyadh contacts may not buy directly but may introduce Aliph to investors, CIOs, enterprise heads, government contacts, hospital decision-makers, or strategic partners.
+
+Message Templates:
+Generate copy-ready WhatsApp, LinkedIn, and email follow-up messages based on:
+- Lead name
+- Company
+- Lead stage
+- Meeting outcome
+- Next action
+- Aliph service discussed
+- Opportunity type
+
+Do not send automatically.
+Just provide:
+- Copy WhatsApp Message
+- Copy LinkedIn Message
+- Copy Email
+
+Example WhatsApp message after first meeting:
+“Hi [Name], it was great meeting you today.
+
+As discussed, Aliph helps organizations use AI while keeping sensitive business data protected through a sovereign/private AI architecture.
+
+I’m sharing our profile here. Let’s schedule a short discovery call this week to explore where this can fit for your team.”
+
+Example proposal follow-up:
+“Hi [Name], just following up on the Aliph proposal I shared.
+
+Based on our discussion, I believe the strongest starting point is a small pilot around [use case]. Happy to walk you through it this week.”
+
+Search and Filters:
+Create strong but simple filtering:
+- Search by name, company, title, notes
+- Filter by stage
+- Filter by owner
+- Filter by priority
+- Filter by lead temperature
+- Filter by lead type
+- Filter by source
+- Filter by opportunity type
+- Filter by follow-up status
+- Filter by city
+- Filter by tag
+- Filter by relationship value
+
+Lead List View:
+Show table/cards with:
+- Name
+- Company
+- Title
+- Stage
+- Priority
+- Temperature
+- Relationship value
+- Owner
+- Next action
+- Follow-up date
+- Last updated
+
+On mobile, show cards instead of table.
+
+Lead Stage Board:
+Create a Kanban-style board grouped by stages:
+- New Contact
+- First Conversation Done
+- Qualified
+- Need Discovery Meeting
+- Solution Fit Identified
+- Meeting Confirmed
+- Proposal / Demo Needed
+- Proposal Sent
+- Follow-up Required
+- Negotiation / Decision
+- Converted
+- Long-Term Nurture
+- Not Relevant / Closed
+
+Users should be able to update stage from dropdown.
+Drag-and-drop is optional. If drag-and-drop creates complexity, use dropdown first.
+
+Reports:
+Create basic reporting only:
+- Leads by stage
+- Leads by owner
+- Leads by source
+- Leads by opportunity type
+- Hot leads
+- Conversion count
+- Follow-ups completed
+- Overdue follow-ups
+- Proposals sent
+- Meetings completed
+- Documents shared
+
+AI-Assisted Notes Feature:
+Add an optional AI helper placeholder.
+
+Do not require paid API integration in v1 unless an environment variable is present.
+
+Feature:
+User can paste rough meeting notes like:
+“Met Ahmed from XYZ Consulting at CODE Riyadh. He works with healthcare clients. Interested in sovereign AI and may introduce us to a hospital CIO. Need to send profile and follow up Sunday.”
+
+The AI helper should structure this into:
+- Agenda discussed
+- Pain points
+- Opportunity
+- Suggested lead stage
+- Suggested priority
+- Suggested relationship value
+- Suggested next action
+- Suggested follow-up date
+
+Implement this as a service layer with mock logic first.
+Keep it ready for OpenAI/Gemini API integration later.
+
+Team Collaboration:
+Each lead should have:
+- Owner
+- Created by
+- Shared visibility
+- Comments
+
+Comments:
+- Comment text
+- Created by
+- Created date
+
+Add private internal notes:
+- Visible only to internal users
+- Useful for partner observations
+
+Database Schema:
+Create database schema for:
+
+Users:
+- id
+- name
+- email
+- role
+- createdAt
+- updatedAt
+
+Leads:
+- id
+- fullName
+- organization
+- title
+- phone
+- email
+- linkedinUrl
+- city
+- leadType
+- stage
+- priority
+- temperature
+- relationshipValue
+- decisionRole
+- influenceLevel
+- opportunityType
+- source
+- tags
+- estimatedValue
+- ownerId
+- createdById
+- nextAction
+- nextFollowUpDate
+- notes
+- internalNotes
+- createdAt
+- updatedAt
+
+MeetingNotes:
+- id
+- leadId
+- meetingDate
+- meetingType
+- participants
+- agendaDiscussed
+- painPoints
+- aliphServicesDiscussed
+- opportunityType
+- decisionMakerStatus
+- outcome
+- nextStep
+- createdById
+- createdAt
+- updatedAt
+
+Activities:
+- id
+- leadId
+- type
+- description
+- oldValue
+- newValue
+- createdById
+- createdAt
+
+Comments:
+- id
+- leadId
+- comment
+- isPrivate
+- createdById
+- createdAt
+
+Commitments:
+- id
+- leadId
+- commitmentType
+- description
+- ownerId
+- dueDate
+- status
+- createdById
+- createdAt
+- updatedAt
+
+DocumentsShared:
+- id
+- leadId
+- documentName
+- documentType
+- sentDate
+- sentById
+- sharedThrough
+- responseReceived
+- notes
+- createdAt
+- updatedAt
+
+CalendarEvents:
+- id
+- leadId
+- title
+- meetingType
+- startDateTime
+- endDateTime
+- locationOrLink
+- internalParticipants
+- externalParticipants
+- agenda
+- desiredOutcome
+- calendarUrl
+- icsFileUrl
+- createdById
+- createdAt
+- updatedAt
+
+Reminders:
+- id
+- leadId
+- ownerId
+- reminderType
+- dueDateTime
+- status
+- createdAt
+- updatedAt
+
+AttachmentsOrLinks:
+- id
+- leadId
+- title
+- url
+- type
+- createdById
+- createdAt
+
+Security:
+- Users must log in
+- Use secure password handling
+- Protect API routes
+- Role-based permissions
+- Do not expose database keys in frontend
+- Use environment variables
+- Validate input on server side
+
+Seed Data:
+Add sample seed data relevant to Aliph:
+- Healthcare CIO
+- GRC consultant
+- Saudi investor
+- Hotel group operations head
+- Government digital transformation contact
+- Referral partner
+- Enterprise CTO
+- Consulting partner
+
+Final Output Expectations:
+Deliver:
+- Complete working application
+- Clean folder structure
+- Database schema
+- Seed script
+- Setup instructions
+- Environment variable example
+- README
+- Responsive UI
+- No broken placeholder pages
+- No unnecessary complex CRM features
+- Practical v1 that can be used immediately by Aliph partners
+
+Important:
+Prioritize usability over complexity.
+Prioritize next action discipline over reporting.
+Prioritize founder productivity over CRM bloat.
+Every active lead must move toward one of these outcomes:
+- Converted
+- Proposal/Demo
+- Follow-up
+- Referral
+- Long-Term Nurture
+- Closed
+
+Build the application accordingly and added user storries too, you need to plan it first and then execute step by step.[@build-web-apps](plugin://build-web-apps@openai-curated)
+ [@build-web-apps](plugin://build-web-apps@openai-curated)

@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Aliph Lead Command Center"
+version = "1.0.0"
+id = "artifacts/aliph-lcc"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21708
+
+[services.development]
+run = "pnpm --filter @workspace/aliph-lcc run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/aliph-lcc", "run", "build" ]
+publicDir = "artifacts/aliph-lcc/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21708"
+BASE_PATH = "/"

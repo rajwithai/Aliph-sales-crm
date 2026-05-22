@@ -1,22 +1,41 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Aliph Lead Command Center API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: users
+    description: User management
+  - name: leads
+    description: Lead management
+  - name: meetings
+    description: Meeting notes
+  - name: activities
+    description: Activity timeline
+  - name: comments
+    description: Lead comments
+  - name: commitments
+    description: Lead commitments
+  - name: reminders
+    description: In-app reminders
+  - name: dashboard
+    description: Dashboard and analytics
+  - name: followups
+    description: Follow-up management
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +43,713 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Auth
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # Users
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all users
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create a new user (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete a user (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # Leads
+  /leads:
+    get:
+      operationId: listLeads
+      tags: [leads]
+      summary: List all leads with optional filters
+      parameters:
+        - name: stage
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: string
+        - name: ownerId
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: leadType
+          in: query
+          schema:
+            type: string
+        - name: temperature
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of leads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lead"
+    post:
+      operationId: createLead
+      tags: [leads]
+      summary: Create a new lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadInput"
+      responses:
+        "201":
+          description: Lead created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /leads/{id}:
+    get:
+      operationId: getLead
+      tags: [leads]
+      summary: Get a lead by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lead found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateLead
+      tags: [leads]
+      summary: Update a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadUpdate"
+      responses:
+        "200":
+          description: Lead updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+    delete:
+      operationId: deleteLead
+      tags: [leads]
+      summary: Delete a lead (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /leads/{id}/stage:
+    patch:
+      operationId: updateLeadStage
+      tags: [leads]
+      summary: Update lead stage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageUpdate"
+      responses:
+        "200":
+          description: Stage updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /leads/{id}/quick-outcome:
+    post:
+      operationId: applyQuickOutcome
+      tags: [leads]
+      summary: Apply a quick post-meeting outcome
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickOutcomeInput"
+      responses:
+        "200":
+          description: Outcome applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  # Meeting Notes
+  /leads/{leadId}/meetings:
+    get:
+      operationId: listMeetingNotes
+      tags: [meetings]
+      summary: List meeting notes for a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Meeting notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeetingNote"
+    post:
+      operationId: createMeetingNote
+      tags: [meetings]
+      summary: Add a meeting note to a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingNoteInput"
+      responses:
+        "201":
+          description: Meeting note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingNote"
+
+  /leads/{leadId}/meetings/{id}:
+    patch:
+      operationId: updateMeetingNote
+      tags: [meetings]
+      summary: Update a meeting note
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingNoteUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingNote"
+    delete:
+      operationId: deleteMeetingNote
+      tags: [meetings]
+      summary: Delete a meeting note
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # Comments
+  /leads/{leadId}/comments:
+    get:
+      operationId: listComments
+      tags: [comments]
+      summary: List comments for a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Comment"
+    post:
+      operationId: createComment
+      tags: [comments]
+      summary: Add a comment to a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentInput"
+      responses:
+        "201":
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+
+  # Commitments
+  /leads/{leadId}/commitments:
+    get:
+      operationId: listCommitments
+      tags: [commitments]
+      summary: List commitments for a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Commitments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Commitment"
+    post:
+      operationId: createCommitment
+      tags: [commitments]
+      summary: Add a commitment to a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommitmentInput"
+      responses:
+        "201":
+          description: Commitment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commitment"
+
+  /leads/{leadId}/commitments/{id}:
+    patch:
+      operationId: updateCommitment
+      tags: [commitments]
+      summary: Update a commitment
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommitmentUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commitment"
+
+  # Activities
+  /leads/{leadId}/activities:
+    get:
+      operationId: listActivities
+      tags: [activities]
+      summary: List activity timeline for a lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Activity timeline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Activity"
+
+  # Reminders
+  /reminders:
+    get:
+      operationId: listReminders
+      tags: [reminders]
+      summary: List reminders for the current user
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reminders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Reminder"
+
+  /reminders/{id}:
+    patch:
+      operationId: updateReminder
+      tags: [reminders]
+      summary: Update reminder status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+
+  # Dashboard & Analytics (wow endpoints)
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/today:
+    get:
+      operationId: getTodayCommandCenter
+      tags: [dashboard]
+      summary: Get today's command center data
+      responses:
+        "200":
+          description: Today's command center
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayCommandCenter"
+
+  /dashboard/leads-by-stage:
+    get:
+      operationId: getLeadsByStage
+      tags: [dashboard]
+      summary: Get leads grouped by stage
+      responses:
+        "200":
+          description: Leads by stage
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StageGroup"
+
+  /dashboard/leads-by-owner:
+    get:
+      operationId: getLeadsByOwner
+      tags: [dashboard]
+      summary: Get leads grouped by owner
+      responses:
+        "200":
+          description: Leads by owner
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnerGroup"
+
+  /dashboard/top-actions:
+    get:
+      operationId: getTopRecommendedActions
+      tags: [dashboard]
+      summary: Get top 5 recommended actions for today
+      responses:
+        "200":
+          description: Top recommended actions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecommendedAction"
+
+  # Follow-ups
+  /followups:
+    get:
+      operationId: listFollowups
+      tags: [followups]
+      summary: List follow-ups with filters
+      parameters:
+        - name: filter
+          in: query
+          schema:
+            type: string
+            enum: [my, all, today, overdue, upcoming, hot, no-action]
+        - name: ownerId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Follow-up list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FollowupItem"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +760,658 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    # Auth
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+
+    # User
+    User:
+      type: object
+      required: [id, email, name, role]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, partner, viewer]
+        createdAt:
+          type: string
+          format: date-time
+
+    UserInput:
+      type: object
+      required: [email, name, role, password]
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, partner, viewer]
+        password:
+          type: string
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, partner, viewer]
+        email:
+          type: string
+        password:
+          type: string
+
+    # Lead
+    Lead:
+      type: object
+      required: [id, fullName, organization, role, leadType, stage, priority, temperature, relationshipValue, ownerId, ownerName, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        fullName:
+          type: string
+        organization:
+          type: string
+        role:
+          type: string
+        leadType:
+          type: string
+        stage:
+          type: string
+        priority:
+          type: string
+          enum: [hot, warm, normal, low]
+        temperature:
+          type: integer
+          minimum: 1
+          maximum: 5
+        relationshipValue:
+          type: string
+        ownerId:
+          type: integer
+        ownerName:
+          type: string
+        nextAction:
+          type: ["string", "null"]
+        nextFollowupDate:
+          type: ["string", "null"]
+          format: date
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        linkedinUrl:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        source:
+          type: ["string", "null"]
+        tags:
+          type: ["string", "null"]
+        estimatedValue:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        opportunityType:
+          type: ["string", "null"]
+        decisionRole:
+          type: ["string", "null"]
+        influenceLevel:
+          type: ["string", "null"]
+        hasWarnings:
+          type: boolean
+        warningMessages:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LeadDetail:
+      allOf:
+        - $ref: "#/components/schemas/Lead"
+        - type: object
+          properties:
+            meetings:
+              type: array
+              items:
+                $ref: "#/components/schemas/MeetingNote"
+            comments:
+              type: array
+              items:
+                $ref: "#/components/schemas/Comment"
+            commitments:
+              type: array
+              items:
+                $ref: "#/components/schemas/Commitment"
+            activities:
+              type: array
+              items:
+                $ref: "#/components/schemas/Activity"
+
+    LeadInput:
+      type: object
+      required: [fullName, organization, role, leadType, stage, priority, temperature, relationshipValue, ownerId]
+      properties:
+        fullName:
+          type: string
+        organization:
+          type: string
+        role:
+          type: string
+        leadType:
+          type: string
+        stage:
+          type: string
+        priority:
+          type: string
+          enum: [hot, warm, normal, low]
+        temperature:
+          type: integer
+          minimum: 1
+          maximum: 5
+        relationshipValue:
+          type: string
+        ownerId:
+          type: integer
+        nextAction:
+          type: string
+        nextFollowupDate:
+          type: string
+          format: date
+        phone:
+          type: string
+        email:
+          type: string
+        linkedinUrl:
+          type: string
+        city:
+          type: string
+        source:
+          type: string
+        tags:
+          type: string
+        estimatedValue:
+          type: number
+        notes:
+          type: string
+        opportunityType:
+          type: string
+        decisionRole:
+          type: string
+        influenceLevel:
+          type: string
+
+    LeadUpdate:
+      type: object
+      properties:
+        fullName:
+          type: string
+        organization:
+          type: string
+        role:
+          type: string
+        leadType:
+          type: string
+        stage:
+          type: string
+        priority:
+          type: string
+          enum: [hot, warm, normal, low]
+        temperature:
+          type: integer
+          minimum: 1
+          maximum: 5
+        relationshipValue:
+          type: string
+        ownerId:
+          type: integer
+        nextAction:
+          type: string
+        nextFollowupDate:
+          type: string
+          format: date
+        phone:
+          type: string
+        email:
+          type: string
+        linkedinUrl:
+          type: string
+        city:
+          type: string
+        source:
+          type: string
+        tags:
+          type: string
+        estimatedValue:
+          type: number
+        notes:
+          type: string
+        opportunityType:
+          type: string
+        decisionRole:
+          type: string
+        influenceLevel:
+          type: string
+
+    StageUpdate:
+      type: object
+      required: [stage]
+      properties:
+        stage:
+          type: string
+
+    QuickOutcomeInput:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [interested, need_proposal, need_demo, need_internal_discussion, asked_to_follow_up_later, introduced_another_person, not_relevant, converted]
+        applysuggestions:
+          type: boolean
+
+    # Meeting Note
+    MeetingNote:
+      type: object
+      required: [id, leadId, meetingDate, meetingType, createdById, createdByName, createdAt]
+      properties:
+        id:
+          type: integer
+        leadId:
+          type: integer
+        meetingDate:
+          type: string
+          format: date
+        meetingType:
+          type: string
+        participants:
+          type: ["string", "null"]
+        agendaDiscussed:
+          type: ["string", "null"]
+        painPointsIdentified:
+          type: ["string", "null"]
+        aliphServicesDiscussed:
+          type: ["string", "null"]
+        opportunityType:
+          type: ["string", "null"]
+        keyDecisionMakerStatus:
+          type: ["string", "null"]
+        outcome:
+          type: ["string", "null"]
+        nextStep:
+          type: ["string", "null"]
+        createdById:
+          type: integer
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    MeetingNoteInput:
+      type: object
+      required: [meetingDate, meetingType]
+      properties:
+        meetingDate:
+          type: string
+          format: date
+        meetingType:
+          type: string
+        participants:
+          type: string
+        agendaDiscussed:
+          type: string
+        painPointsIdentified:
+          type: string
+        aliphServicesDiscussed:
+          type: string
+        opportunityType:
+          type: string
+        keyDecisionMakerStatus:
+          type: string
+        outcome:
+          type: string
+        nextStep:
+          type: string
+
+    MeetingNoteUpdate:
+      type: object
+      properties:
+        meetingDate:
+          type: string
+          format: date
+        meetingType:
+          type: string
+        participants:
+          type: string
+        agendaDiscussed:
+          type: string
+        painPointsIdentified:
+          type: string
+        aliphServicesDiscussed:
+          type: string
+        opportunityType:
+          type: string
+        keyDecisionMakerStatus:
+          type: string
+        outcome:
+          type: string
+        nextStep:
+          type: string
+
+    # Comment
+    Comment:
+      type: object
+      required: [id, leadId, text, authorId, authorName, createdAt]
+      properties:
+        id:
+          type: integer
+        leadId:
+          type: integer
+        text:
+          type: string
+        authorId:
+          type: integer
+        authorName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CommentInput:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+
+    # Commitment
+    Commitment:
+      type: object
+      required: [id, leadId, description, createdById, createdByName, createdAt]
+      properties:
+        id:
+          type: integer
+        leadId:
+          type: integer
+        description:
+          type: string
+        dueDate:
+          type: ["string", "null"]
+          format: date
+        status:
+          type: string
+          enum: [pending, done]
+        createdById:
+          type: integer
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CommitmentInput:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [pending, done]
+
+    CommitmentUpdate:
+      type: object
+      properties:
+        description:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [pending, done]
+
+    # Activity
+    Activity:
+      type: object
+      required: [id, leadId, type, description, createdById, createdByName, createdAt]
+      properties:
+        id:
+          type: integer
+        leadId:
+          type: integer
+        type:
+          type: string
+        description:
+          type: string
+        metadata:
+          type: ["string", "null"]
+        createdById:
+          type: integer
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    # Reminder
+    Reminder:
+      type: object
+      required: [id, leadId, leadName, ownerId, ownerName, reminderType, status, createdAt]
+      properties:
+        id:
+          type: integer
+        leadId:
+          type: integer
+        leadName:
+          type: string
+        organization:
+          type: string
+        ownerId:
+          type: integer
+        ownerName:
+          type: string
+        reminderType:
+          type: string
+        dueAt:
+          type: ["string", "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [pending, done, snoozed, dismissed]
+        createdAt:
+          type: string
+          format: date-time
+
+    ReminderUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, done, snoozed, dismissed]
+
+    # Dashboard
+    DashboardSummary:
+      type: object
+      required: [totalLeads, hotLeads, followupsDueToday, overdueFollowups, meetingsThisWeek, convertedLeads, nurtureleads, closedLeads]
+      properties:
+        totalLeads:
+          type: integer
+        hotLeads:
+          type: integer
+        followupsDueToday:
+          type: integer
+        overdueFollowups:
+          type: integer
+        meetingsThisWeek:
+          type: integer
+        convertedLeads:
+          type: integer
+        nurtureleads:
+          type: integer
+        closedLeads:
+          type: integer
+        proposalsWaiting:
+          type: integer
+        leadsNoAction:
+          type: integer
+
+    TodayCommandCenter:
+      type: object
+      required: [todayFollowups, overdueFollowups, meetingsToday, hotLeads, stuckLeads, proposalsWaiting, leadsNoAction, topActions]
+      properties:
+        todayFollowups:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        overdueFollowups:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        meetingsToday:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        hotLeads:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        stuckLeads:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        proposalsWaiting:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        leadsNoAction:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        topActions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecommendedAction"
+
+    StageGroup:
+      type: object
+      required: [stage, count, leads]
+      properties:
+        stage:
+          type: string
+        count:
+          type: integer
+        leads:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+
+    OwnerGroup:
+      type: object
+      required: [ownerId, ownerName, count, hotCount]
+      properties:
+        ownerId:
+          type: integer
+        ownerName:
+          type: string
+        count:
+          type: integer
+        hotCount:
+          type: integer
+
+    RecommendedAction:
+      type: object
+      required: [leadId, leadName, organization, reason, nextAction, ownerId, ownerName, priority]
+      properties:
+        leadId:
+          type: integer
+        leadName:
+          type: string
+        organization:
+          type: string
+        reason:
+          type: string
+        nextAction:
+          type: ["string", "null"]
+        ownerId:
+          type: integer
+        ownerName:
+          type: string
+        priority:
+          type: string
+
+    FollowupItem:
+      type: object
+      required: [leadId, leadName, organization, ownerId, ownerName, priority, stage]
+      properties:
+        leadId:
+          type: integer
+        leadName:
+          type: string
+        organization:
+          type: string
+        ownerId:
+          type: integer
+        ownerName:
+          type: string
+        priority:
+          type: string
+        stage:
+          type: string
+        nextAction:
+          type: ["string", "null"]
+        nextFollowupDate:
+          type: ["string", "null"]
+          format: date
+        isOverdue:
+          type: boolean
+        isDueToday:
+          type: boolean
