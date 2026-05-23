@@ -3,7 +3,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Link, useLocation } from "wouter";
 import {
   LogOut, LayoutDashboard, Target, Users, Trello,
-  CalendarClock, Bell, BarChart3, Settings, ShieldAlert, Menu,
+  CalendarClock, Bell, BarChart3, Settings, ShieldAlert, Menu, CalendarDays,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { QuickAddLead } from "./quick-add-lead";
@@ -14,6 +14,7 @@ const NAV_ITEMS = (role?: string) => [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/today", label: "Today", icon: Target },
   { href: "/leads", label: "Leads", icon: Users },
+  { href: "/meetings", label: "Meetings", icon: CalendarDays },
   { href: "/pipeline", label: "Pipeline", icon: Trello },
   { href: "/followups", label: "Follow-ups", icon: CalendarClock },
   { href: "/reminders", label: "Reminders", icon: Bell },

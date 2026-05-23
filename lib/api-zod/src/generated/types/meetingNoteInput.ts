@@ -5,9 +5,15 @@
  * Aliph Lead Command Center API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeetingNoteInputStatus } from './meetingNoteInputStatus';
 
 export interface MeetingNoteInput {
   meetingDate: Date;
+  scheduledAt?: string;
+  duration?: number;
+  location?: string;
+  meetingLink?: string;
+  status?: MeetingNoteInputStatus;
   meetingType: string;
   participants?: string;
   agendaDiscussed?: string;

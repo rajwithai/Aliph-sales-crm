@@ -5,11 +5,22 @@
  * Aliph Lead Command Center API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeetingNoteCalendarSyncStatus } from './meetingNoteCalendarSyncStatus';
+import type { MeetingNoteStatus } from './meetingNoteStatus';
 
 export interface MeetingNote {
   id: number;
   leadId: number;
   meetingDate: Date;
+  /** @nullable */
+  scheduledAt?: string | null;
+  /** @nullable */
+  duration?: number | null;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  meetingLink?: string | null;
+  status: MeetingNoteStatus;
   meetingType: string;
   /** @nullable */
   participants?: string | null;
@@ -27,6 +38,11 @@ export interface MeetingNote {
   outcome?: string | null;
   /** @nullable */
   nextStep?: string | null;
+  /** @nullable */
+  googleEventId?: string | null;
+  /** @nullable */
+  microsoftEventId?: string | null;
+  calendarSyncStatus: MeetingNoteCalendarSyncStatus;
   createdById: number;
   createdByName: string;
   createdAt: Date;

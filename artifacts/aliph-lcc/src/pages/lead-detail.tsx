@@ -6,6 +6,7 @@ import {
   useUpdateLeadStage,
   useApplyQuickOutcome,
   useCreateMeetingNote,
+  useConfirmMeeting,
   useCreateComment,
   useCreateCommitment,
   useUpdateCommitment,
@@ -37,7 +38,8 @@ import { useAuth } from "@/components/auth-provider";
 import {
   AlertCircle, Phone, Mail, Linkedin, MapPin, Calendar,
   CheckCircle2, Circle, Clock, Plus, ChevronRight, Trash2, Bell,
-  FileText, MessageSquare, Target, Activity, Edit2,
+  FileText, MessageSquare, Target, Activity, Edit2, Video, Link2,
+  RefreshCw,
 } from "lucide-react";
 
 const STAGES = [
@@ -67,6 +69,19 @@ const QUICK_OUTCOMES = [
   { value: "not_relevant", label: "Not Relevant / Close" },
 ];
 
+const MEETING_STATUS_STYLES: Record<string, string> = {
+  scheduled: "text-amber-400 border-amber-400/30 bg-amber-400/10",
+  confirmed: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10",
+  cancelled: "text-red-400 border-red-400/30 bg-red-400/10",
+  completed: "text-blue-400 border-blue-400/30 bg-blue-400/10",
+};
+
+const SYNC_STYLES: Record<string, string> = {
+  synced: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10",
+  failed: "text-red-400 border-red-400/30 bg-red-400/10",
+  none: "text-muted-foreground border-border",
+};
+
 const editSchema = z.object({
   fullName: z.string().min(1),
   organization: z.string().min(1),
@@ -91,13 +106,18 @@ const editSchema = z.object({
 
 const meetingNoteSchema = z.object({
   meetingDate: z.string().min(1, "Date required"),
+  scheduledAt: z.string().optional(),
+  duration: z.coerce.number().optional(),
+  location: z.string().optional(),
+  meetingLink: z.string().optional(),
+  status: z.enum(["scheduled", "confirmed", "cancelled", "completed"]).optional(),
   meetingType: z.string().min(1, "Type required"),
   participants: z.string().optional(),
   agendaDiscussed: z.string().optional(),
   painPointsIdentified: z.string().optional(),
   aliphServicesDiscussed: z.string().optional(),
   opportunityType: z.string().optional(),
-  outcome: z.string().min(1, "Outcome required"),
+  outcome: z.string().optional(),
   nextStep: z.string().optional(),
 });
 
@@ -131,6 +151,7 @@ export default function LeadDetail() {
   const updateLead = useUpdateLead();
   const deleteLead = useDeleteLead();
   const createMeeting = useCreateMeetingNote();
+  const confirmMeeting = useConfirmMeeting();
   const createComment = useCreateComment();
   const createCommitment = useCreateCommitment();
   const updateCommitment = useUpdateCommitment();
@@ -138,7 +159,12 @@ export default function LeadDetail() {
   const editForm = useForm<z.infer<typeof editSchema>>({ resolver: zodResolver(editSchema) });
   const meetingForm = useForm<z.infer<typeof meetingNoteSchema>>({
     resolver: zodResolver(meetingNoteSchema),
-    defaultValues: { meetingDate: new Date().toISOString().split("T")[0], meetingType: "Zoom / Google Meet" },
+    defaultValues: {
+      meetingDate: new Date().toISOString().split("T")[0],
+      meetingType: "Zoom / Google Meet",
+      status: "scheduled",
+      duration: 60,
+    },
   });
   const reminderForm = useForm<z.infer<typeof reminderSchema>>({
     resolver: zodResolver(reminderSchema),
@@ -228,6 +254,16 @@ export default function LeadDetail() {
         },
       });
     }
+  };
+
+  const handleConfirmMeeting = (meetingId: number) => {
+    confirmMeeting.mutate({ leadId, id: meetingId }, {
+      onSuccess: () => {
+        refetch();
+        toast({ title: "Meeting confirmed — syncing to calendar" });
+      },
+      onError: () => toast({ title: "Failed to confirm meeting", variant: "destructive" }),
+    });
   };
 
   const priorityColors: Record<string, string> = {
@@ -361,7 +397,7 @@ export default function LeadDetail() {
             <Target className="w-3 h-3" /> Overview
           </TabsTrigger>
           <TabsTrigger value="meetings" className="flex items-center gap-1">
-            <FileText className="w-3 h-3" /> Notes {meetings.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{meetings.length}</Badge>}
+            <FileText className="w-3 h-3" /> Meetings {meetings.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{meetings.length}</Badge>}
           </TabsTrigger>
           <TabsTrigger value="activity" className="flex items-center gap-1">
             <Activity className="w-3 h-3" /> Activity {activities.length > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">{activities.length}</Badge>}
@@ -438,23 +474,28 @@ export default function LeadDetail() {
           <div className="flex justify-end">
             <Dialog open={meetingOpen} onOpenChange={setMeetingOpen}>
               <DialogTrigger asChild>
-                <Button size="sm"><Plus className="w-4 h-4 mr-1" /> Add Meeting Note</Button>
+                <Button size="sm"><Plus className="w-4 h-4 mr-1" /> Schedule Meeting</Button>
               </DialogTrigger>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader><DialogTitle>Add Meeting Note</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>Schedule Meeting</DialogTitle></DialogHeader>
                 <Form {...meetingForm}>
                   <form onSubmit={meetingForm.handleSubmit((data) =>
                     createMeeting.mutate({ leadId, data: data as any }, {
-                      onSuccess: () => { refetch(); setMeetingOpen(false); toast({ title: "Meeting note added" }); },
+                      onSuccess: () => { refetch(); setMeetingOpen(false); toast({ title: "Meeting scheduled" }); meetingForm.reset({ meetingDate: new Date().toISOString().split("T")[0], meetingType: "Zoom / Google Meet", status: "scheduled", duration: 60 }); },
                     })
                   )} className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <FormField control={meetingForm.control} name="meetingDate" render={({ field }) => (
-                        <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem><FormLabel>Date *</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                       )} />
+                      <FormField control={meetingForm.control} name="scheduledAt" render={({ field }) => (
+                        <FormItem><FormLabel>Time (optional)</FormLabel><FormControl><Input type="datetime-local" {...field} /></FormControl></FormItem>
+                      )} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
                       <FormField control={meetingForm.control} name="meetingType" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Type</FormLabel>
+                          <FormLabel>Type *</FormLabel>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                             <SelectContent>
@@ -466,24 +507,59 @@ export default function LeadDetail() {
                           <FormMessage />
                         </FormItem>
                       )} />
+                      <FormField control={meetingForm.control} name="duration" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Duration</FormLabel>
+                          <Select onValueChange={(v) => field.onChange(Number(v))} defaultValue={String(field.value ?? 60)}>
+                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>
+                              {[30, 45, 60, 90, 120].map(d => (
+                                <SelectItem key={d} value={String(d)}>{d} min</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )} />
                     </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField control={meetingForm.control} name="status" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Status</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>
+                              <SelectItem value="scheduled">Scheduled</SelectItem>
+                              <SelectItem value="confirmed">Confirmed ✓</SelectItem>
+                              <SelectItem value="completed">Completed</SelectItem>
+                              <SelectItem value="cancelled">Cancelled</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )} />
+                      <FormField control={meetingForm.control} name="location" render={({ field }) => (
+                        <FormItem><FormLabel>Location</FormLabel><FormControl><Input placeholder="e.g. Riyadh office" {...field} /></FormControl></FormItem>
+                      )} />
+                    </div>
+                    <FormField control={meetingForm.control} name="meetingLink" render={({ field }) => (
+                      <FormItem><FormLabel>Meeting Link</FormLabel><FormControl><Input placeholder="https://meet.google.com/…" {...field} /></FormControl></FormItem>
+                    )} />
                     <FormField control={meetingForm.control} name="participants" render={({ field }) => (
                       <FormItem><FormLabel>Participants</FormLabel><FormControl><Input placeholder="Names present" {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={meetingForm.control} name="agendaDiscussed" render={({ field }) => (
-                      <FormItem><FormLabel>What was discussed</FormLabel><FormControl><Textarea className="min-h-[80px]" {...field} /></FormControl></FormItem>
+                      <FormItem><FormLabel>Agenda / What to discuss</FormLabel><FormControl><Textarea className="min-h-[80px]" {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={meetingForm.control} name="painPointsIdentified" render={({ field }) => (
                       <FormItem><FormLabel>Pain Points / Needs</FormLabel><FormControl><Textarea className="min-h-[60px]" {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={meetingForm.control} name="outcome" render={({ field }) => (
-                      <FormItem><FormLabel>Outcome *</FormLabel><FormControl><Input placeholder="e.g. Interested, wants proposal" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Outcome</FormLabel><FormControl><Input placeholder="e.g. Interested, wants proposal" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={meetingForm.control} name="nextStep" render={({ field }) => (
                       <FormItem><FormLabel>Next Step</FormLabel><FormControl><Input placeholder="e.g. Send proposal by Thursday" {...field} /></FormControl></FormItem>
                     )} />
                     <Button type="submit" className="w-full" disabled={createMeeting.isPending}>
-                      {createMeeting.isPending ? "Saving…" : "Save Note"}
+                      {createMeeting.isPending ? "Saving…" : "Save Meeting"}
                     </Button>
                   </form>
                 </Form>
@@ -492,22 +568,68 @@ export default function LeadDetail() {
           </div>
 
           {meetings.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">No meeting notes yet.</div>
+            <div className="text-center py-12 text-muted-foreground">No meetings scheduled yet.</div>
           ) : (
             <div className="space-y-4">
               {meetings.map((m: any) => (
                 <Card key={m.id} className="border-border bg-card/50">
                   <CardContent className="pt-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline">{m.meetingType}</Badge>
                         <span className="text-sm font-medium text-primary">
-                          {new Date(m.meetingDate).toLocaleDateString("en-SA", { day: "numeric", month: "long", year: "numeric" })}
+                          {m.scheduledAt
+                            ? new Date(m.scheduledAt).toLocaleString("en-SA", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+                            : new Date(m.meetingDate).toLocaleDateString("en-SA", { day: "numeric", month: "long", year: "numeric" })}
                         </span>
+                        {m.duration && (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> {m.duration} min
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs text-muted-foreground">by {m.createdByName}</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className={`uppercase text-[10px] ${MEETING_STATUS_STYLES[m.status] ?? ""}`}>
+                          {m.status}
+                        </Badge>
+                        {m.calendarSyncStatus !== "none" && (
+                          <Badge variant="outline" className={`text-[10px] flex items-center gap-1 ${SYNC_STYLES[m.calendarSyncStatus]}`}>
+                            <RefreshCw className="w-2.5 h-2.5" />
+                            {m.calendarSyncStatus === "synced" ? "Synced" : "Sync failed"}
+                          </Badge>
+                        )}
+                        {m.status !== "confirmed" && m.status !== "cancelled" && m.status !== "completed" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-[10px] text-emerald-400 border-emerald-400/30 hover:bg-emerald-400/10"
+                            onClick={() => handleConfirmMeeting(m.id)}
+                            disabled={confirmMeeting.isPending}
+                          >
+                            <CheckCircle2 className="w-3 h-3 mr-1" /> Confirm
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    {m.participants && <p className="text-xs text-muted-foreground">👥 {m.participants}</p>}
+
+                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                      {m.location && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3 h-3" /> {m.location}
+                        </span>
+                      )}
+                      {m.meetingLink && (
+                        <a href={m.meetingLink} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-primary">
+                          <Link2 className="w-3 h-3" /> Join link
+                        </a>
+                      )}
+                      {m.participants && (
+                        <span className="flex items-center gap-1">
+                          👥 {m.participants}
+                        </span>
+                      )}
+                    </div>
+
                     {m.agendaDiscussed && (
                       <div><p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Discussed</p><p className="text-sm">{m.agendaDiscussed}</p></div>
                     )}
@@ -525,6 +647,9 @@ export default function LeadDetail() {
                         <ChevronRight className="w-3 h-3" /> {m.nextStep}
                       </div>
                     )}
+                    <div className="text-xs text-muted-foreground pt-1 border-t border-border">
+                      Logged by {m.createdByName}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
@@ -572,7 +697,7 @@ export default function LeadDetail() {
                         {new Date(c.createdAt).toLocaleDateString("en-SA", { day: "numeric", month: "short" })}
                       </span>
                     </div>
-                    <p className="text-sm">{c.content}</p>
+                    <p className="text-sm">{c.text}</p>
                   </div>
                 </div>
               ))

@@ -133,10 +133,38 @@ export interface Lead {
   updatedAt: string;
 }
 
+export type MeetingNoteStatus = typeof MeetingNoteStatus[keyof typeof MeetingNoteStatus];
+
+
+export const MeetingNoteStatus = {
+  scheduled: 'scheduled',
+  confirmed: 'confirmed',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export type MeetingNoteCalendarSyncStatus = typeof MeetingNoteCalendarSyncStatus[keyof typeof MeetingNoteCalendarSyncStatus];
+
+
+export const MeetingNoteCalendarSyncStatus = {
+  none: 'none',
+  synced: 'synced',
+  failed: 'failed',
+} as const;
+
 export interface MeetingNote {
   id: number;
   leadId: number;
   meetingDate: string;
+  /** @nullable */
+  scheduledAt?: string | null;
+  /** @nullable */
+  duration?: number | null;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  meetingLink?: string | null;
+  status: MeetingNoteStatus;
   meetingType: string;
   /** @nullable */
   participants?: string | null;
@@ -154,6 +182,11 @@ export interface MeetingNote {
   outcome?: string | null;
   /** @nullable */
   nextStep?: string | null;
+  /** @nullable */
+  googleEventId?: string | null;
+  /** @nullable */
+  microsoftEventId?: string | null;
+  calendarSyncStatus: MeetingNoteCalendarSyncStatus;
   createdById: number;
   createdByName: string;
   createdAt: string;
@@ -308,8 +341,29 @@ export interface QuickOutcomeInput {
   applysuggestions?: boolean;
 }
 
+export type MeetingWithLead = MeetingNote & {
+  leadName: string;
+  leadOrganization: string;
+  ownerName: string;
+};
+
+export type MeetingNoteInputStatus = typeof MeetingNoteInputStatus[keyof typeof MeetingNoteInputStatus];
+
+
+export const MeetingNoteInputStatus = {
+  scheduled: 'scheduled',
+  confirmed: 'confirmed',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
 export interface MeetingNoteInput {
   meetingDate: string;
+  scheduledAt?: string;
+  duration?: number;
+  location?: string;
+  meetingLink?: string;
+  status?: MeetingNoteInputStatus;
   meetingType: string;
   participants?: string;
   agendaDiscussed?: string;
@@ -321,8 +375,23 @@ export interface MeetingNoteInput {
   nextStep?: string;
 }
 
+export type MeetingNoteUpdateStatus = typeof MeetingNoteUpdateStatus[keyof typeof MeetingNoteUpdateStatus];
+
+
+export const MeetingNoteUpdateStatus = {
+  scheduled: 'scheduled',
+  confirmed: 'confirmed',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
 export interface MeetingNoteUpdate {
   meetingDate?: string;
+  scheduledAt?: string;
+  duration?: number;
+  location?: string;
+  meetingLink?: string;
+  status?: MeetingNoteUpdateStatus;
   meetingType?: string;
   participants?: string;
   agendaDiscussed?: string;
@@ -332,6 +401,21 @@ export interface MeetingNoteUpdate {
   keyDecisionMakerStatus?: string;
   outcome?: string;
   nextStep?: string;
+}
+
+export type CalendarIntegrationProvider = typeof CalendarIntegrationProvider[keyof typeof CalendarIntegrationProvider];
+
+
+export const CalendarIntegrationProvider = {
+  google: 'google',
+  microsoft: 'microsoft',
+} as const;
+
+export interface CalendarIntegration {
+  provider: CalendarIntegrationProvider;
+  connected: boolean;
+  /** @nullable */
+  email?: string | null;
 }
 
 export interface CommentInput {
@@ -476,6 +560,12 @@ ownerId?: number;
 search?: string;
 leadType?: string;
 temperature?: number;
+};
+
+export type ListAllMeetingsParams = {
+status?: string;
+from?: string;
+to?: string;
 };
 
 export type ListRemindersParams = {

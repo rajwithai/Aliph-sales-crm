@@ -257,6 +257,11 @@ export const GetLeadResponse = zod.object({
   "id": zod.number(),
   "leadId": zod.number(),
   "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().nullish(),
+  "duration": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "meetingLink": zod.string().nullish(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']),
   "meetingType": zod.string(),
   "participants": zod.string().nullish(),
   "agendaDiscussed": zod.string().nullish(),
@@ -266,6 +271,9 @@ export const GetLeadResponse = zod.object({
   "keyDecisionMakerStatus": zod.string().nullish(),
   "outcome": zod.string().nullish(),
   "nextStep": zod.string().nullish(),
+  "googleEventId": zod.string().nullish(),
+  "microsoftEventId": zod.string().nullish(),
+  "calendarSyncStatus": zod.enum(['none', 'synced', 'failed']),
   "createdById": zod.number(),
   "createdByName": zod.string(),
   "createdAt": zod.coerce.date()
@@ -481,6 +489,47 @@ export const ApplyQuickOutcomeResponse = zod.object({
 
 
 /**
+ * @summary List all meetings across all leads
+ */
+export const ListAllMeetingsQueryParams = zod.object({
+  "status": zod.coerce.string().optional(),
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional()
+})
+
+export const ListAllMeetingsResponseItem = zod.object({
+  "id": zod.number(),
+  "leadId": zod.number(),
+  "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().nullish(),
+  "duration": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "meetingLink": zod.string().nullish(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']),
+  "meetingType": zod.string(),
+  "participants": zod.string().nullish(),
+  "agendaDiscussed": zod.string().nullish(),
+  "painPointsIdentified": zod.string().nullish(),
+  "aliphServicesDiscussed": zod.string().nullish(),
+  "opportunityType": zod.string().nullish(),
+  "keyDecisionMakerStatus": zod.string().nullish(),
+  "outcome": zod.string().nullish(),
+  "nextStep": zod.string().nullish(),
+  "googleEventId": zod.string().nullish(),
+  "microsoftEventId": zod.string().nullish(),
+  "calendarSyncStatus": zod.enum(['none', 'synced', 'failed']),
+  "createdById": zod.number(),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "leadName": zod.string(),
+  "leadOrganization": zod.string(),
+  "ownerName": zod.string()
+}))
+export const ListAllMeetingsResponse = zod.array(ListAllMeetingsResponseItem)
+
+
+/**
  * @summary List meeting notes for a lead
  */
 export const ListMeetingNotesParams = zod.object({
@@ -491,6 +540,11 @@ export const ListMeetingNotesResponseItem = zod.object({
   "id": zod.number(),
   "leadId": zod.number(),
   "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().nullish(),
+  "duration": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "meetingLink": zod.string().nullish(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']),
   "meetingType": zod.string(),
   "participants": zod.string().nullish(),
   "agendaDiscussed": zod.string().nullish(),
@@ -500,6 +554,9 @@ export const ListMeetingNotesResponseItem = zod.object({
   "keyDecisionMakerStatus": zod.string().nullish(),
   "outcome": zod.string().nullish(),
   "nextStep": zod.string().nullish(),
+  "googleEventId": zod.string().nullish(),
+  "microsoftEventId": zod.string().nullish(),
+  "calendarSyncStatus": zod.enum(['none', 'synced', 'failed']),
   "createdById": zod.number(),
   "createdByName": zod.string(),
   "createdAt": zod.coerce.date()
@@ -516,6 +573,11 @@ export const CreateMeetingNoteParams = zod.object({
 
 export const CreateMeetingNoteBody = zod.object({
   "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().optional(),
+  "duration": zod.number().optional(),
+  "location": zod.string().optional(),
+  "meetingLink": zod.string().optional(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']).optional(),
   "meetingType": zod.string(),
   "participants": zod.string().optional(),
   "agendaDiscussed": zod.string().optional(),
@@ -538,6 +600,11 @@ export const UpdateMeetingNoteParams = zod.object({
 
 export const UpdateMeetingNoteBody = zod.object({
   "meetingDate": zod.coerce.date().optional(),
+  "scheduledAt": zod.string().optional(),
+  "duration": zod.number().optional(),
+  "location": zod.string().optional(),
+  "meetingLink": zod.string().optional(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']).optional(),
   "meetingType": zod.string().optional(),
   "participants": zod.string().optional(),
   "agendaDiscussed": zod.string().optional(),
@@ -553,6 +620,11 @@ export const UpdateMeetingNoteResponse = zod.object({
   "id": zod.number(),
   "leadId": zod.number(),
   "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().nullish(),
+  "duration": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "meetingLink": zod.string().nullish(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']),
   "meetingType": zod.string(),
   "participants": zod.string().nullish(),
   "agendaDiscussed": zod.string().nullish(),
@@ -562,6 +634,9 @@ export const UpdateMeetingNoteResponse = zod.object({
   "keyDecisionMakerStatus": zod.string().nullish(),
   "outcome": zod.string().nullish(),
   "nextStep": zod.string().nullish(),
+  "googleEventId": zod.string().nullish(),
+  "microsoftEventId": zod.string().nullish(),
+  "calendarSyncStatus": zod.enum(['none', 'synced', 'failed']),
   "createdById": zod.number(),
   "createdByName": zod.string(),
   "createdAt": zod.coerce.date()
@@ -578,6 +653,41 @@ export const DeleteMeetingNoteParams = zod.object({
 
 export const DeleteMeetingNoteResponse = zod.object({
   "message": zod.string()
+})
+
+
+/**
+ * @summary Confirm a meeting and trigger calendar sync
+ */
+export const ConfirmMeetingParams = zod.object({
+  "leadId": zod.coerce.number(),
+  "id": zod.coerce.number()
+})
+
+export const ConfirmMeetingResponse = zod.object({
+  "id": zod.number(),
+  "leadId": zod.number(),
+  "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().nullish(),
+  "duration": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "meetingLink": zod.string().nullish(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']),
+  "meetingType": zod.string(),
+  "participants": zod.string().nullish(),
+  "agendaDiscussed": zod.string().nullish(),
+  "painPointsIdentified": zod.string().nullish(),
+  "aliphServicesDiscussed": zod.string().nullish(),
+  "opportunityType": zod.string().nullish(),
+  "keyDecisionMakerStatus": zod.string().nullish(),
+  "outcome": zod.string().nullish(),
+  "nextStep": zod.string().nullish(),
+  "googleEventId": zod.string().nullish(),
+  "microsoftEventId": zod.string().nullish(),
+  "calendarSyncStatus": zod.enum(['none', 'synced', 'failed']),
+  "createdById": zod.number(),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
 })
 
 
@@ -1092,5 +1202,28 @@ export const ListFollowupsResponseItem = zod.object({
   "isDueToday": zod.boolean().optional()
 })
 export const ListFollowupsResponse = zod.array(ListFollowupsResponseItem)
+
+
+/**
+ * @summary Get connected calendar integrations for the current user
+ */
+export const GetCalendarStatusResponseItem = zod.object({
+  "provider": zod.enum(['google', 'microsoft']),
+  "connected": zod.boolean(),
+  "email": zod.string().nullish()
+})
+export const GetCalendarStatusResponse = zod.array(GetCalendarStatusResponseItem)
+
+
+/**
+ * @summary Disconnect a calendar integration
+ */
+export const DisconnectCalendarParams = zod.object({
+  "provider": zod.enum(['google', 'microsoft'])
+})
+
+export const DisconnectCalendarResponse = zod.object({
+  "message": zod.string()
+})
 
 

@@ -29,6 +29,8 @@ tags:
     description: Dashboard and analytics
   - name: followups
     description: Follow-up management
+  - name: integrations
+    description: Calendar integration management
 
 paths:
   /healthz:
@@ -367,7 +369,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/Lead"
 
-  # Meeting Notes
+  # Global Meetings
+  /meetings:
+    get:
+      operationId: listAllMeetings
+      tags: [meetings]
+      summary: List all meetings across all leads
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+        - name: to
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: All meetings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeetingWithLead"
+
+  # Meeting Notes (per-lead)
   /leads/{leadId}/meetings:
     get:
       operationId: listMeetingNotes
@@ -463,6 +494,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
+
+  /leads/{leadId}/meetings/{id}/confirm:
+    post:
+      operationId: confirmMeeting
+      tags: [meetings]
+      summary: Confirm a meeting and trigger calendar sync
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Meeting confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingNote"
 
   # Comments
   /leads/{leadId}/comments:
@@ -652,7 +707,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Reminder"
 
-  # Dashboard & Analytics (wow endpoints)
+  # Dashboard & Analytics
   /dashboard/summary:
     get:
       operationId: getDashboardSummary
@@ -749,6 +804,42 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/FollowupItem"
+
+  # Calendar Integrations
+  /integrations/calendar:
+    get:
+      operationId: getCalendarStatus
+      tags: [integrations]
+      summary: Get connected calendar integrations for the current user
+      responses:
+        "200":
+          description: Calendar integration status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalendarIntegration"
+
+  /integrations/calendar/{provider}:
+    delete:
+      operationId: disconnectCalendar
+      tags: [integrations]
+      summary: Disconnect a calendar integration
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [google, microsoft]
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
 
 components:
   schemas:
@@ -1056,7 +1147,7 @@ components:
     # Meeting Note
     MeetingNote:
       type: object
-      required: [id, leadId, meetingDate, meetingType, createdById, createdByName, createdAt]
+      required: [id, leadId, meetingDate, meetingType, status, calendarSyncStatus, createdById, createdByName, createdAt]
       properties:
         id:
           type: integer
@@ -1065,6 +1156,17 @@ components:
         meetingDate:
           type: string
           format: date
+        scheduledAt:
+          type: ["string", "null"]
+        duration:
+          type: ["integer", "null"]
+        location:
+          type: ["string", "null"]
+        meetingLink:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [scheduled, confirmed, cancelled, completed]
         meetingType:
           type: string
         participants:
@@ -1083,6 +1185,13 @@ components:
           type: ["string", "null"]
         nextStep:
           type: ["string", "null"]
+        googleEventId:
+          type: ["string", "null"]
+        microsoftEventId:
+          type: ["string", "null"]
+        calendarSyncStatus:
+          type: string
+          enum: [none, synced, failed]
         createdById:
           type: integer
         createdByName:
@@ -1091,6 +1200,19 @@ components:
           type: string
           format: date-time
 
+    MeetingWithLead:
+      allOf:
+        - $ref: "#/components/schemas/MeetingNote"
+        - type: object
+          required: [leadName, leadOrganization, ownerName]
+          properties:
+            leadName:
+              type: string
+            leadOrganization:
+              type: string
+            ownerName:
+              type: string
+
     MeetingNoteInput:
       type: object
       required: [meetingDate, meetingType]
@@ -1098,6 +1220,17 @@ components:
         meetingDate:
           type: string
           format: date
+        scheduledAt:
+          type: string
+        duration:
+          type: integer
+        location:
+          type: string
+        meetingLink:
+          type: string
+        status:
+          type: string
+          enum: [scheduled, confirmed, cancelled, completed]
         meetingType:
           type: string
         participants:
@@ -1123,6 +1256,17 @@ components:
         meetingDate:
           type: string
           format: date
+        scheduledAt:
+          type: string
+        duration:
+          type: integer
+        location:
+          type: string
+        meetingLink:
+          type: string
+        status:
+          type: string
+          enum: [scheduled, confirmed, cancelled, completed]
         meetingType:
           type: string
         participants:
@@ -1141,6 +1285,19 @@ components:
           type: string
         nextStep:
           type: string
+
+    # Calendar Integration
+    CalendarIntegration:
+      type: object
+      required: [provider, connected]
+      properties:
+        provider:
+          type: string
+          enum: [google, microsoft]
+        connected:
+          type: boolean
+        email:
+          type: ["string", "null"]
 
     # Comment
     Comment:

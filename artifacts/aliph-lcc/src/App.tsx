@@ -18,6 +18,7 @@ import Followups from "@/pages/followups";
 import Reminders from "@/pages/reminders";
 import Reports from "@/pages/reports";
 import Team from "@/pages/team";
+import Meetings from "@/pages/meetings";
 import Settings from "@/pages/settings";
 
 const queryClient = new QueryClient();
@@ -49,6 +50,7 @@ function Router() {
         <Route path="/leads/new"><ProtectedRoute component={NewLead} /></Route>
         <Route path="/leads/:id"><ProtectedRoute component={LeadDetail} /></Route>
         
+        <Route path="/meetings"><ProtectedRoute component={Meetings} /></Route>
         <Route path="/pipeline"><ProtectedRoute component={Pipeline} /></Route>
         <Route path="/followups"><ProtectedRoute component={Followups} /></Route>
         <Route path="/reminders"><ProtectedRoute component={Reminders} /></Route>

@@ -22,6 +22,7 @@ import type {
 import type {
   Activity,
   AuthResponse,
+  CalendarIntegration,
   Comment,
   CommentInput,
   Commitment,
@@ -35,6 +36,7 @@ import type {
   LeadDetail,
   LeadInput,
   LeadUpdate,
+  ListAllMeetingsParams,
   ListFollowupsParams,
   ListLeadsParams,
   ListRemindersParams,
@@ -42,6 +44,7 @@ import type {
   MeetingNote,
   MeetingNoteInput,
   MeetingNoteUpdate,
+  MeetingWithLead,
   MessageResponse,
   OwnerGroup,
   QuickOutcomeInput,
@@ -1248,6 +1251,90 @@ export const useApplyQuickOutcome = <TError = ErrorType<unknown>,
       return useMutation(getApplyQuickOutcomeMutationOptions(options));
     }
 
+export const getListAllMeetingsUrl = (params?: ListAllMeetingsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/meetings?${stringifiedParams}` : `/api/meetings`
+}
+
+/**
+ * @summary List all meetings across all leads
+ */
+export const listAllMeetings = async (params?: ListAllMeetingsParams, options?: RequestInit): Promise<MeetingWithLead[]> => {
+
+  return customFetch<MeetingWithLead[]>(getListAllMeetingsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAllMeetingsQueryKey = (params?: ListAllMeetingsParams,) => {
+    return [
+    `/api/meetings`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAllMeetingsQueryOptions = <TData = Awaited<ReturnType<typeof listAllMeetings>>, TError = ErrorType<unknown>>(params?: ListAllMeetingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAllMeetings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAllMeetingsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAllMeetings>>> = ({ signal }) => listAllMeetings(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAllMeetings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAllMeetingsQueryResult = NonNullable<Awaited<ReturnType<typeof listAllMeetings>>>
+export type ListAllMeetingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all meetings across all leads
+ */
+
+export function useListAllMeetings<TData = Awaited<ReturnType<typeof listAllMeetings>>, TError = ErrorType<unknown>>(
+ params?: ListAllMeetingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAllMeetings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAllMeetingsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getListMeetingNotesUrl = (leadId: number,) => {
 
 
@@ -1541,6 +1628,78 @@ export const useDeleteMeetingNote = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteMeetingNoteMutationOptions(options));
+    }
+
+export const getConfirmMeetingUrl = (leadId: number,
+    id: number,) => {
+
+
+
+
+  return `/api/leads/${leadId}/meetings/${id}/confirm`
+}
+
+/**
+ * @summary Confirm a meeting and trigger calendar sync
+ */
+export const confirmMeeting = async (leadId: number,
+    id: number, options?: RequestInit): Promise<MeetingNote> => {
+
+  return customFetch<MeetingNote>(getConfirmMeetingUrl(leadId,id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getConfirmMeetingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMeeting>>, TError,{leadId: number;id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmMeeting>>, TError,{leadId: number;id: number}, TContext> => {
+
+const mutationKey = ['confirmMeeting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmMeeting>>, {leadId: number;id: number}> = (props) => {
+          const {leadId,id} = props ?? {};
+
+          return  confirmMeeting(leadId,id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmMeetingMutationResult = NonNullable<Awaited<ReturnType<typeof confirmMeeting>>>
+
+    export type ConfirmMeetingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Confirm a meeting and trigger calendar sync
+ */
+export const useConfirmMeeting = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMeeting>>, TError,{leadId: number;id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmMeeting>>,
+        TError,
+        {leadId: number;id: number},
+        TContext
+      > => {
+      return useMutation(getConfirmMeetingMutationOptions(options));
     }
 
 export const getListCommentsUrl = (leadId: number,) => {
@@ -2616,4 +2775,151 @@ export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups
 
 
 
+
+export const getGetCalendarStatusUrl = () => {
+
+
+
+
+  return `/api/integrations/calendar`
+}
+
+/**
+ * @summary Get connected calendar integrations for the current user
+ */
+export const getCalendarStatus = async ( options?: RequestInit): Promise<CalendarIntegration[]> => {
+
+  return customFetch<CalendarIntegration[]>(getGetCalendarStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCalendarStatusQueryKey = () => {
+    return [
+    `/api/integrations/calendar`
+    ] as const;
+    }
+
+
+export const getGetCalendarStatusQueryOptions = <TData = Awaited<ReturnType<typeof getCalendarStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCalendarStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCalendarStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCalendarStatus>>> = ({ signal }) => getCalendarStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCalendarStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCalendarStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getCalendarStatus>>>
+export type GetCalendarStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get connected calendar integrations for the current user
+ */
+
+export function useGetCalendarStatus<TData = Awaited<ReturnType<typeof getCalendarStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCalendarStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCalendarStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDisconnectCalendarUrl = (provider: 'google' | 'microsoft',) => {
+
+
+
+
+  return `/api/integrations/calendar/${provider}`
+}
+
+/**
+ * @summary Disconnect a calendar integration
+ */
+export const disconnectCalendar = async (provider: 'google' | 'microsoft', options?: RequestInit): Promise<MessageResponse> => {
+
+  return customFetch<MessageResponse>(getDisconnectCalendarUrl(provider),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDisconnectCalendarMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectCalendar>>, TError,{provider: 'google' | 'microsoft'}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectCalendar>>, TError,{provider: 'google' | 'microsoft'}, TContext> => {
+
+const mutationKey = ['disconnectCalendar'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectCalendar>>, {provider: 'google' | 'microsoft'}> = (props) => {
+          const {provider} = props ?? {};
+
+          return  disconnectCalendar(provider,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectCalendarMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectCalendar>>>
+
+    export type DisconnectCalendarMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Disconnect a calendar integration
+ */
+export const useDisconnectCalendar = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectCalendar>>, TError,{provider: 'google' | 'microsoft'}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectCalendar>>,
+        TError,
+        {provider: 'google' | 'microsoft'},
+        TContext
+      > => {
+      return useMutation(getDisconnectCalendarMutationOptions(options));
+    }
 
