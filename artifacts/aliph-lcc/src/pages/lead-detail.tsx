@@ -7,6 +7,7 @@ import {
   useApplyQuickOutcome,
   useCreateMeetingNote,
   useUpdateMeetingNote,
+  useDeleteMeetingNote,
   useConfirmMeeting,
   useSyncMeeting,
   useCreateComment,
@@ -244,6 +245,7 @@ export default function LeadDetail() {
   const deleteLead = useDeleteLead();
   const createMeeting = useCreateMeetingNote();
   const updateMeeting = useUpdateMeetingNote();
+  const deleteMeeting = useDeleteMeetingNote();
   const confirmMeeting = useConfirmMeeting();
   const syncMeeting = useSyncMeeting();
   const createComment = useCreateComment();
@@ -350,6 +352,14 @@ export default function LeadDetail() {
     syncMeeting.mutate({ leadId, id: meetingId }, {
       onSuccess: () => { refetch(); toast({ title: "Calendar sync re-triggered" }); },
       onError: () => toast({ title: "Sync failed — check calendar credentials in Settings", variant: "destructive" }),
+    });
+  };
+
+  const handleDeleteMeeting = (meetingId: number) => {
+    if (!confirm("Delete this meeting? This cannot be undone.")) return;
+    deleteMeeting.mutate({ leadId, id: meetingId }, {
+      onSuccess: () => { refetch(); toast({ title: "Meeting deleted" }); },
+      onError: () => toast({ title: "Failed to delete meeting", variant: "destructive" }),
     });
   };
 
@@ -619,6 +629,11 @@ export default function LeadDetail() {
                           className="h-6 text-[10px] text-muted-foreground hover:text-foreground"
                           onClick={() => openMeetingEdit(m)}>
                           <Edit2 className="w-3 h-3 mr-1" /> Edit
+                        </Button>
+                        <Button size="sm" variant="ghost"
+                          className="h-6 text-[10px] text-red-400 hover:text-red-300 hover:bg-red-400/10"
+                          onClick={() => handleDeleteMeeting(m.id)} disabled={deleteMeeting.isPending}>
+                          <Trash2 className="w-3 h-3 mr-1" /> Delete
                         </Button>
                       </div>
                     </div>

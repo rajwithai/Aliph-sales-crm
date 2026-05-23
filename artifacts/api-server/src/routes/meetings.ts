@@ -159,15 +159,17 @@ router.patch("/leads/:leadId/meetings/:id", requireAuth, async (req, res): Promi
     return;
   }
 
-  const wasConfirmed = before?.status === "confirmed";
-  const isNowConfirmed = note.status === "confirmed";
-  const isNowCancelled = note.status === "cancelled";
+  const prevStatus = before?.status;
+  const newStatus = note.status;
+  const hasCalendarEvent = !!(note.googleEventId || note.microsoftEventId);
 
-  if (isNowCancelled && (note.googleEventId || note.microsoftEventId)) {
+  if (newStatus === "cancelled" && hasCalendarEvent) {
     syncMeetingToCalendar(note.id, req.user!.id, "delete", req.log).catch(() => {});
-  } else if (isNowConfirmed && !wasConfirmed) {
+  } else if (newStatus === "confirmed" && prevStatus !== "confirmed") {
     syncMeetingToCalendar(note.id, req.user!.id, "create", req.log).catch(() => {});
-  } else if (isNowConfirmed && wasConfirmed) {
+  } else if (newStatus === "confirmed" && prevStatus === "confirmed") {
+    syncMeetingToCalendar(note.id, req.user!.id, "update", req.log).catch(() => {});
+  } else if (newStatus === "completed" && hasCalendarEvent) {
     syncMeetingToCalendar(note.id, req.user!.id, "update", req.log).catch(() => {});
   }
 
