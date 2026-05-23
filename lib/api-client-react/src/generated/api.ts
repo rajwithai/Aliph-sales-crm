@@ -23,6 +23,7 @@ import type {
   Activity,
   AuthResponse,
   CalendarIntegration,
+  CalendarSetupInfo,
   Comment,
   CommentInput,
   Commitment,
@@ -2836,6 +2837,83 @@ export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListFollowupsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCalendarSetupInfoUrl = () => {
+
+
+
+
+  return `/api/integrations/calendar/setup-info`
+}
+
+/**
+ * @summary Get calendar OAuth setup info (redirect URIs and credential status)
+ */
+export const getCalendarSetupInfo = async ( options?: RequestInit): Promise<CalendarSetupInfo> => {
+
+  return customFetch<CalendarSetupInfo>(getGetCalendarSetupInfoUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCalendarSetupInfoQueryKey = () => {
+    return [
+    `/api/integrations/calendar/setup-info`
+    ] as const;
+    }
+
+
+export const getGetCalendarSetupInfoQueryOptions = <TData = Awaited<ReturnType<typeof getCalendarSetupInfo>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCalendarSetupInfo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCalendarSetupInfoQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCalendarSetupInfo>>> = ({ signal }) => getCalendarSetupInfo({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCalendarSetupInfo>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCalendarSetupInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getCalendarSetupInfo>>>
+export type GetCalendarSetupInfoQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get calendar OAuth setup info (redirect URIs and credential status)
+ */
+
+export function useGetCalendarSetupInfo<TData = Awaited<ReturnType<typeof getCalendarSetupInfo>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCalendarSetupInfo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCalendarSetupInfoQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

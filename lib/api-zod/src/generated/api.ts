@@ -1240,6 +1240,17 @@ export const ListFollowupsResponse = zod.array(ListFollowupsResponseItem)
 
 
 /**
+ * @summary Get calendar OAuth setup info (redirect URIs and credential status)
+ */
+export const GetCalendarSetupInfoResponse = zod.object({
+  "googleRedirectUri": zod.string(),
+  "microsoftRedirectUri": zod.string(),
+  "googleConfigured": zod.boolean(),
+  "microsoftConfigured": zod.boolean()
+})
+
+
+/**
  * @summary Get connected calendar integrations for the current user
  */
 export const GetCalendarStatusResponseItem = zod.object({

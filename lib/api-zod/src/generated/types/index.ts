@@ -10,6 +10,7 @@ export * from './activity';
 export * from './authResponse';
 export * from './calendarIntegration';
 export * from './calendarIntegrationProvider';
+export * from './calendarSetupInfo';
 export * from './comment';
 export * from './commentInput';
 export * from './commitment';

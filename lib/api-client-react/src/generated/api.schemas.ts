@@ -403,6 +403,13 @@ export interface MeetingNoteUpdate {
   nextStep?: string;
 }
 
+export interface CalendarSetupInfo {
+  googleRedirectUri: string;
+  microsoftRedirectUri: string;
+  googleConfigured: boolean;
+  microsoftConfigured: boolean;
+}
+
 export type CalendarIntegrationProvider = typeof CalendarIntegrationProvider[keyof typeof CalendarIntegrationProvider];
 
 

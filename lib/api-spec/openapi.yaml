@@ -830,6 +830,19 @@ paths:
                   $ref: "#/components/schemas/FollowupItem"
 
   # Calendar Integrations
+  /integrations/calendar/setup-info:
+    get:
+      operationId: getCalendarSetupInfo
+      tags: [integrations]
+      summary: Get calendar OAuth setup info (redirect URIs and credential status)
+      responses:
+        "200":
+          description: Calendar setup information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarSetupInfo"
+
   /integrations/calendar:
     get:
       operationId: getCalendarStatus
@@ -1311,6 +1324,19 @@ components:
           type: string
 
     # Calendar Integration
+    CalendarSetupInfo:
+      type: object
+      required: [googleRedirectUri, microsoftRedirectUri, googleConfigured, microsoftConfigured]
+      properties:
+        googleRedirectUri:
+          type: string
+        microsoftRedirectUri:
+          type: string
+        googleConfigured:
+          type: boolean
+        microsoftConfigured:
+          type: boolean
+
     CalendarIntegration:
       type: object
       required: [provider, connected]

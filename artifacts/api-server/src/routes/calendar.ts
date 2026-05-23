@@ -166,6 +166,15 @@ router.get("/auth/microsoft/callback", async (req, res): Promise<void> => {
   }
 });
 
+router.get("/integrations/calendar/setup-info", requireAuth, (req, res): void => {
+  res.json({
+    googleRedirectUri: getGoogleRedirectUri(),
+    microsoftRedirectUri: getMicrosoftRedirectUri(),
+    googleConfigured: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    microsoftConfigured: !!(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET),
+  });
+});
+
 router.get("/integrations/calendar", requireAuth, async (req, res): Promise<void> => {
   const integrations = await db.select().from(calendarIntegrationsTable)
     .where(eq(calendarIntegrationsTable.userId, req.user!.id));
