@@ -1630,6 +1630,78 @@ export const useDeleteMeetingNote = <TError = ErrorType<unknown>,
       return useMutation(getDeleteMeetingNoteMutationOptions(options));
     }
 
+export const getSyncMeetingUrl = (leadId: number,
+    id: number,) => {
+
+
+
+
+  return `/api/leads/${leadId}/meetings/${id}/sync`
+}
+
+/**
+ * @summary Retry calendar sync for a confirmed meeting
+ */
+export const syncMeeting = async (leadId: number,
+    id: number, options?: RequestInit): Promise<MeetingNote> => {
+
+  return customFetch<MeetingNote>(getSyncMeetingUrl(leadId,id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSyncMeetingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncMeeting>>, TError,{leadId: number;id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncMeeting>>, TError,{leadId: number;id: number}, TContext> => {
+
+const mutationKey = ['syncMeeting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncMeeting>>, {leadId: number;id: number}> = (props) => {
+          const {leadId,id} = props ?? {};
+
+          return  syncMeeting(leadId,id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncMeetingMutationResult = NonNullable<Awaited<ReturnType<typeof syncMeeting>>>
+
+    export type SyncMeetingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Retry calendar sync for a confirmed meeting
+ */
+export const useSyncMeeting = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncMeeting>>, TError,{leadId: number;id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncMeeting>>,
+        TError,
+        {leadId: number;id: number},
+        TContext
+      > => {
+      return useMutation(getSyncMeetingMutationOptions(options));
+    }
+
 export const getConfirmMeetingUrl = (leadId: number,
     id: number,) => {
 

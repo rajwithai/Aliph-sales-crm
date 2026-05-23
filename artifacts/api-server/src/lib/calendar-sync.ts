@@ -2,6 +2,7 @@ import { db, meetingNotesTable, leadsTable, calendarIntegrationsTable } from "@w
 import { eq, and } from "drizzle-orm";
 import { google } from "googleapis";
 import type { Logger } from "pino";
+import { decryptToken, encryptToken } from "./encryption";
 
 function getBaseUrl(): string {
   const devDomain = process.env.REPLIT_DEV_DOMAIN;
@@ -37,8 +38,8 @@ async function syncToGoogle(
   if (!oauth2Client) return { eventId: null, success: false };
 
   oauth2Client.setCredentials({
-    access_token: integration.accessToken,
-    refresh_token: integration.refreshToken ?? undefined,
+    access_token: decryptToken(integration.accessToken),
+    refresh_token: integration.refreshToken ? decryptToken(integration.refreshToken) : undefined,
     expiry_date: integration.tokenExpiresAt ? new Date(integration.tokenExpiresAt).getTime() : undefined,
   });
 
@@ -91,7 +92,7 @@ async function syncToMicrosoft(
   action: "create" | "update" | "delete",
   log?: Logger
 ): Promise<{ eventId: string | null; success: boolean }> {
-  let accessToken = integration.accessToken;
+  let accessToken = decryptToken(integration.accessToken);
 
   const expiresAt = integration.tokenExpiresAt ? new Date(integration.tokenExpiresAt).getTime() : 0;
   if (Date.now() >= expiresAt - 60000 && integration.refreshToken) {
@@ -103,7 +104,7 @@ async function syncToMicrosoft(
           client_id: clientId,
           client_secret: clientSecret,
           grant_type: "refresh_token",
-          refresh_token: integration.refreshToken,
+          refresh_token: decryptToken(integration.refreshToken),
           scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
         });
         const resp = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
@@ -116,7 +117,12 @@ async function syncToMicrosoft(
           accessToken = data.access_token;
           const newExpiry = new Date(Date.now() + data.expires_in * 1000).toISOString();
           await db.update(calendarIntegrationsTable)
-            .set({ accessToken, tokenExpiresAt: newExpiry, refreshToken: data.refresh_token ?? integration.refreshToken, updatedAt: new Date() })
+            .set({
+              accessToken: encryptToken(data.access_token),
+              tokenExpiresAt: newExpiry,
+              refreshToken: data.refresh_token ? encryptToken(data.refresh_token) : integration.refreshToken,
+              updatedAt: new Date(),
+            })
             .where(and(eq(calendarIntegrationsTable.userId, integration.userId), eq(calendarIntegrationsTable.provider, "microsoft")));
         }
       } catch (err) {

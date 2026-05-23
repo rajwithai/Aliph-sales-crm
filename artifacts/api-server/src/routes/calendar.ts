@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { google } from "googleapis";
 import { requireAuth } from "../lib/auth";
 import { getGoogleRedirectUri, getMicrosoftRedirectUri } from "../lib/calendar-sync";
+import { encryptToken, createOAuthNonce, consumeOAuthNonce } from "../lib/encryption";
 
 const router = Router();
 
@@ -14,29 +15,41 @@ function getGoogleOAuth2Client() {
   return new google.auth.OAuth2(clientId, clientSecret, getGoogleRedirectUri());
 }
 
+function getFrontendBase(): string {
+  const devDomain = process.env.REPLIT_DEV_DOMAIN;
+  if (devDomain) return `https://${devDomain}`;
+  const domains = process.env.REPLIT_DOMAINS;
+  if (domains) return `https://${domains.split(",")[0]}`;
+  return "http://localhost:80";
+}
+
 router.get("/auth/google/connect", requireAuth, (req, res): void => {
   const oauth2Client = getGoogleOAuth2Client();
   if (!oauth2Client) {
     res.status(503).json({ error: "Google Calendar integration not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET." });
     return;
   }
-  const state = req.cookies?.session_token ?? "";
+  const nonce = createOAuthNonce(req.user!.id);
   const url = oauth2Client.generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
     scope: ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/userinfo.email"],
-    state,
+    state: nonce,
   });
   res.redirect(url);
 });
 
 router.get("/auth/google/callback", async (req, res): Promise<void> => {
   const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
-  const frontendBase = process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : "http://localhost:80";
+  const frontendBase = getFrontendBase();
 
-  if (error || !code) {
+  if (error || !code || !state) {
+    res.redirect(`${frontendBase}/settings?calendar_error=google`);
+    return;
+  }
+
+  const userId = consumeOAuthNonce(state);
+  if (!userId) {
     res.redirect(`${frontendBase}/settings?calendar_error=google`);
     return;
   }
@@ -54,27 +67,20 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
     const oauth2 = google.oauth2({ version: "v2", auth: oauth2Client });
     const { data: userInfo } = await oauth2.userinfo.get();
 
-    const { getUserFromToken } = await import("../lib/auth");
-    const user = state ? await getUserFromToken(state) : null;
-    if (!user) {
-      res.redirect(`${frontendBase}/settings?calendar_error=google`);
-      return;
-    }
-
     await db.delete(calendarIntegrationsTable)
-      .where(and(eq(calendarIntegrationsTable.userId, user.id), eq(calendarIntegrationsTable.provider, "google")));
+      .where(and(eq(calendarIntegrationsTable.userId, userId), eq(calendarIntegrationsTable.provider, "google")));
 
     await db.insert(calendarIntegrationsTable).values({
-      userId: user.id,
+      userId,
       provider: "google",
-      accessToken: tokens.access_token ?? "",
-      refreshToken: tokens.refresh_token ?? null,
+      accessToken: encryptToken(tokens.access_token ?? ""),
+      refreshToken: tokens.refresh_token ? encryptToken(tokens.refresh_token) : null,
       tokenExpiresAt: tokens.expiry_date ? new Date(tokens.expiry_date).toISOString() : null,
       email: userInfo.email ?? null,
     });
 
     res.redirect(`${frontendBase}/settings?calendar_connected=google`);
-  } catch (err) {
+  } catch {
     res.redirect(`${frontendBase}/settings?calendar_error=google`);
   }
 });
@@ -85,25 +91,29 @@ router.get("/auth/microsoft/connect", requireAuth, (req, res): void => {
     res.status(503).json({ error: "Microsoft 365 integration not configured. Set MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET." });
     return;
   }
-  const state = req.cookies?.session_token ?? "";
+  const nonce = createOAuthNonce(req.user!.id);
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: "code",
     redirect_uri: getMicrosoftRedirectUri(),
     scope: "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read offline_access",
     response_mode: "query",
-    state,
+    state: nonce,
   });
   res.redirect(`https://login.microsoftonline.com/common/oauth2/v2.0/authorize?${params}`);
 });
 
 router.get("/auth/microsoft/callback", async (req, res): Promise<void> => {
   const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
-  const frontendBase = process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : "http://localhost:80";
+  const frontendBase = getFrontendBase();
 
-  if (error || !code) {
+  if (error || !code || !state) {
+    res.redirect(`${frontendBase}/settings?calendar_error=microsoft`);
+    return;
+  }
+
+  const userId = consumeOAuthNonce(state);
+  if (!userId) {
     res.redirect(`${frontendBase}/settings?calendar_error=microsoft`);
     return;
   }
@@ -138,27 +148,20 @@ router.get("/auth/microsoft/callback", async (req, res): Promise<void> => {
     });
     const meData = meResp.ok ? await meResp.json() as { mail?: string; userPrincipalName?: string } : {};
 
-    const { getUserFromToken } = await import("../lib/auth");
-    const user = state ? await getUserFromToken(state) : null;
-    if (!user) {
-      res.redirect(`${frontendBase}/settings?calendar_error=microsoft`);
-      return;
-    }
-
     await db.delete(calendarIntegrationsTable)
-      .where(and(eq(calendarIntegrationsTable.userId, user.id), eq(calendarIntegrationsTable.provider, "microsoft")));
+      .where(and(eq(calendarIntegrationsTable.userId, userId), eq(calendarIntegrationsTable.provider, "microsoft")));
 
     await db.insert(calendarIntegrationsTable).values({
-      userId: user.id,
+      userId,
       provider: "microsoft",
-      accessToken: tokenData.access_token,
-      refreshToken: tokenData.refresh_token ?? null,
+      accessToken: encryptToken(tokenData.access_token),
+      refreshToken: tokenData.refresh_token ? encryptToken(tokenData.refresh_token) : null,
       tokenExpiresAt: new Date(Date.now() + tokenData.expires_in * 1000).toISOString(),
       email: meData.mail ?? meData.userPrincipalName ?? null,
     });
 
     res.redirect(`${frontendBase}/settings?calendar_connected=microsoft`);
-  } catch (err) {
+  } catch {
     res.redirect(`${frontendBase}/settings?calendar_error=microsoft`);
   }
 });

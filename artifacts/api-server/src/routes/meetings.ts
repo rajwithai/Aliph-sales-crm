@@ -206,6 +206,40 @@ router.post("/leads/:leadId/meetings/:id/confirm", requireAuth, async (req, res)
   res.json({ ...note, status: "confirmed", createdByName: userMap.get(note.createdById) ?? "Unknown" });
 });
 
+router.post("/leads/:leadId/meetings/:id/sync", requireAuth, async (req, res): Promise<void> => {
+  const leadId = parseInt(String(req.params.leadId), 10);
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(leadId) || isNaN(id)) {
+    res.status(400).json({ error: "Invalid params" });
+    return;
+  }
+
+  const [note] = await db.select().from(meetingNotesTable)
+    .where(and(eq(meetingNotesTable.id, id), eq(meetingNotesTable.leadId, leadId)));
+
+  if (!note) {
+    res.status(404).json({ error: "Meeting not found" });
+    return;
+  }
+
+  if (note.status !== "confirmed") {
+    res.status(400).json({ error: "Only confirmed meetings can be synced to calendar" });
+    return;
+  }
+
+  await db.update(meetingNotesTable)
+    .set({ calendarSyncStatus: "none" })
+    .where(eq(meetingNotesTable.id, id));
+
+  const action = note.googleEventId || note.microsoftEventId ? "update" : "create";
+  syncMeetingToCalendar(note.id, req.user!.id, action, req.log).catch(() => {});
+
+  const users = await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable);
+  const userMap = new Map(users.map((u) => [u.id, u.name]));
+
+  res.json({ ...note, calendarSyncStatus: "none", createdByName: userMap.get(note.createdById) ?? "Unknown" });
+});
+
 router.delete("/leads/:leadId/meetings/:id", requireAuth, async (req, res): Promise<void> => {
   const params = DeleteMeetingNoteParams.safeParse(req.params);
   if (!params.success) {

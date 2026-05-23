@@ -657,6 +657,41 @@ export const DeleteMeetingNoteResponse = zod.object({
 
 
 /**
+ * @summary Retry calendar sync for a confirmed meeting
+ */
+export const SyncMeetingParams = zod.object({
+  "leadId": zod.coerce.number(),
+  "id": zod.coerce.number()
+})
+
+export const SyncMeetingResponse = zod.object({
+  "id": zod.number(),
+  "leadId": zod.number(),
+  "meetingDate": zod.coerce.date(),
+  "scheduledAt": zod.string().nullish(),
+  "duration": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "meetingLink": zod.string().nullish(),
+  "status": zod.enum(['scheduled', 'confirmed', 'cancelled', 'completed']),
+  "meetingType": zod.string(),
+  "participants": zod.string().nullish(),
+  "agendaDiscussed": zod.string().nullish(),
+  "painPointsIdentified": zod.string().nullish(),
+  "aliphServicesDiscussed": zod.string().nullish(),
+  "opportunityType": zod.string().nullish(),
+  "keyDecisionMakerStatus": zod.string().nullish(),
+  "outcome": zod.string().nullish(),
+  "nextStep": zod.string().nullish(),
+  "googleEventId": zod.string().nullish(),
+  "microsoftEventId": zod.string().nullish(),
+  "calendarSyncStatus": zod.enum(['none', 'synced', 'failed']),
+  "createdById": zod.number(),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Confirm a meeting and trigger calendar sync
  */
 export const ConfirmMeetingParams = zod.object({
