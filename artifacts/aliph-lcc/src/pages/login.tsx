@@ -5,8 +5,8 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import aliphLogo from "@assets/Untitled_design_(37)_1779532712953.png";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -43,16 +43,23 @@ export default function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute inset-0 z-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 50% 50%, var(--primary) 0%, transparent 50%)' }}></div>
+      <div
+        className="absolute inset-0 z-0 opacity-15 pointer-events-none"
+        style={{ backgroundImage: "radial-gradient(ellipse at 50% 30%, hsl(40 88% 44% / 0.5) 0%, transparent 60%)" }}
+      />
       
       <Card className="w-full max-w-md z-10 border-border bg-card/80 backdrop-blur-xl shadow-2xl">
-        <CardHeader className="space-y-2 text-center pb-8 pt-8">
-          <div className="mx-auto w-12 h-12 bg-primary/20 rounded-lg flex items-center justify-center mb-4 border border-primary/30">
-            <Shield className="w-6 h-6 text-primary" />
+        <CardHeader className="space-y-3 text-center pb-6 pt-8">
+          <div className="mx-auto mb-2">
+            <img
+              src={aliphLogo}
+              alt="Aliph Solutions"
+              className="h-16 w-auto mx-auto object-contain"
+            />
           </div>
-          <CardTitle className="text-3xl font-bold tracking-tight">ALIPH LCC</CardTitle>
+          <CardTitle className="text-2xl font-bold tracking-tight">Lead Command Center</CardTitle>
           <CardDescription className="text-muted-foreground uppercase tracking-widest text-xs">
-            Lead Command Center
+            Sign in to your account
           </CardDescription>
         </CardHeader>
         <CardContent>

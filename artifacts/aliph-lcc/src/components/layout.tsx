@@ -8,6 +8,7 @@ import {
 import { Button } from "./ui/button";
 import { QuickAddLead } from "./quick-add-lead";
 import { Dialog, DialogContent } from "./ui/dialog";
+import aliphLogo from "@assets/Untitled_design_(37)_1779532712953.png";
 
 const NAV_ITEMS = (role?: string) => [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -61,9 +62,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
       <aside className="w-64 border-r border-border bg-card hidden md:flex flex-col justify-between shrink-0">
         <div className="p-4 flex flex-col h-full">
-          <div className="mb-6 px-2">
-            <h1 className="text-xl font-bold tracking-tight text-primary">ALIPH</h1>
-            <p className="text-xs text-muted-foreground uppercase tracking-widest mt-0.5">Command Center</p>
+          <div className="mb-6 px-1">
+            <img
+              src={aliphLogo}
+              alt="Aliph Solutions"
+              className="h-10 w-auto object-contain"
+            />
+            <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1.5 px-0.5">
+              Command Center
+            </p>
           </div>
 
           <NavList items={navItems} location={location} />
@@ -86,10 +93,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 flex flex-col overflow-hidden bg-background min-w-0">
         <header className="md:hidden flex items-center justify-between px-4 py-3 border-b border-border bg-card shrink-0">
-          <div>
-            <h1 className="text-lg font-bold text-primary leading-none">ALIPH</h1>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Command Center</p>
-          </div>
+          <img
+            src={aliphLogo}
+            alt="Aliph Solutions"
+            className="h-8 w-auto object-contain"
+          />
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)}>
               <Menu className="w-5 h-5" />
@@ -100,8 +108,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
           <DialogContent className="sm:max-w-[280px] h-full max-h-screen p-0 m-0 ml-0 sm:ml-auto rounded-none border-l border-border bg-card flex flex-col" style={{ position: "fixed", top: 0, left: 0, height: "100vh", maxWidth: "280px" }}>
             <div className="p-4 border-b border-border pr-12">
-              <h2 className="font-bold text-primary">ALIPH</h2>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Command Center</p>
+              <img
+                src={aliphLogo}
+                alt="Aliph Solutions"
+                className="h-8 w-auto object-contain"
+              />
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">Command Center</p>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3">
