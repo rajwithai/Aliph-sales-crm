@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { customFetch } from "@workspace/api-client-react";
-import { useQuery } from "@tanstack/react-query";
+import { customFetch, useSyncMeeting, getGetLeadQueryKey } from "@workspace/api-client-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
 import {
   Calendar, Clock, Video, MapPin, CheckCircle2, XCircle,
-  AlertCircle, RefreshCw, ChevronRight, CalendarDays,
+  AlertCircle, RefreshCw, ChevronRight, CalendarDays, WifiOff,
 } from "lucide-react";
 
 type MeetingWithLead = {
@@ -45,10 +47,11 @@ const STATUS_ICONS: Record<string, typeof Calendar> = {
   completed: CheckCircle2,
 };
 
-const SYNC_BADGES: Record<string, { label: string; class: string }> = {
-  synced: { label: "Synced", class: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10" },
-  failed: { label: "Sync failed", class: "text-red-400 border-red-400/30 bg-red-400/10" },
-  none: { label: "Not synced", class: "text-muted-foreground border-border" },
+type SyncState = "synced" | "failed" | "none";
+const SYNC_BADGES: Record<SyncState, { label: string; icon: typeof CheckCircle2 | null; class: string }> = {
+  synced: { label: "Synced", icon: CheckCircle2, class: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10" },
+  failed: { label: "Sync failed", icon: AlertCircle, class: "text-red-400 border-red-400/30 bg-red-400/10" },
+  none: { label: "Not connected", icon: WifiOff, class: "text-muted-foreground border-border/60" },
 };
 
 function formatDateTime(scheduledAt: string | null, meetingDate: string): string {
@@ -68,31 +71,60 @@ function isUpcoming(m: MeetingWithLead): boolean {
 }
 
 export default function Meetings() {
+  const today = new Date().toISOString().split("T")[0];
   const [statusFilter, setStatusFilter] = useState("all");
-  const [timeFilter, setTimeFilter] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const syncMeeting = useSyncMeeting();
 
   const { data: meetings = [], isLoading, refetch } = useQuery<MeetingWithLead[]>({
-    queryKey: ["meetings", statusFilter, timeFilter],
+    queryKey: ["meetings", statusFilter, fromDate, toDate],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (statusFilter !== "all") params.set("status", statusFilter);
-      const today = new Date().toISOString().split("T")[0];
-      if (timeFilter === "upcoming") params.set("from", today);
-      if (timeFilter === "past") params.set("to", today);
+      if (fromDate) params.set("from", fromDate);
+      if (toDate) params.set("to", toDate);
       return customFetch(`/api/meetings${params.size ? `?${params}` : ""}`);
     },
   });
 
-  const filtered = meetings.filter((m) => {
-    if (timeFilter === "upcoming") return isUpcoming(m);
-    if (timeFilter === "past") return !isUpcoming(m);
-    return true;
-  });
+  const handleRetrySync = (e: React.MouseEvent, m: MeetingWithLead) => {
+    e.stopPropagation();
+    syncMeeting.mutate({ leadId: m.leadId, id: m.id }, {
+      onSuccess: () => {
+        refetch();
+        queryClient.invalidateQueries({ queryKey: getGetLeadQueryKey(m.leadId) });
+        toast({ title: "Calendar sync re-triggered" });
+      },
+      onError: () => toast({ title: "Sync failed — check calendar credentials in Settings", variant: "destructive" }),
+    });
+  };
 
   const upcoming = meetings.filter(isUpcoming).length;
   const confirmed = meetings.filter((m) => m.status === "confirmed").length;
   const synced = meetings.filter((m) => m.calendarSyncStatus === "synced").length;
+
+  const setPreset = (preset: "upcoming" | "past" | "this_week") => {
+    const now = new Date();
+    if (preset === "upcoming") {
+      setFromDate(today);
+      setToDate("");
+    } else if (preset === "past") {
+      setFromDate("");
+      setToDate(today);
+    } else {
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - now.getDay());
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 6);
+      setFromDate(startOfWeek.toISOString().split("T")[0]);
+      setToDate(endOfWeek.toISOString().split("T")[0]);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -121,21 +153,42 @@ export default function Meetings() {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <Select value={timeFilter} onValueChange={setTimeFilter}>
-          <SelectTrigger className="w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Time</SelectItem>
-            <SelectItem value="upcoming">Upcoming</SelectItem>
-            <SelectItem value="past">Past</SelectItem>
-          </SelectContent>
-        </Select>
+      <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-start sm:items-center">
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">From</span>
+          <Input
+            type="date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="w-36 h-9"
+          />
+          <span className="text-xs text-muted-foreground">to</span>
+          <Input
+            type="date"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            className="w-36 h-9"
+          />
+          {(fromDate || toDate) && (
+            <Button variant="ghost" size="sm" className="h-9 px-2 text-xs text-muted-foreground"
+              onClick={() => { setFromDate(""); setToDate(""); }}>
+              Clear
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          {(["upcoming", "this_week", "past"] as const).map((p) => (
+            <Button key={p} variant="ghost" size="sm"
+              className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+              onClick={() => setPreset(p)}>
+              {p === "upcoming" ? "Upcoming" : p === "this_week" ? "This week" : "Past"}
+            </Button>
+          ))}
+        </div>
+
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-44">
-            <SelectValue placeholder="Filter by status" />
-          </SelectTrigger>
+          <SelectTrigger className="w-40 h-9"><SelectValue placeholder="All statuses" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
             <SelectItem value="scheduled">Scheduled</SelectItem>
@@ -144,7 +197,8 @@ export default function Meetings() {
             <SelectItem value="cancelled">Cancelled</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="ghost" size="icon" onClick={() => refetch()} title="Refresh">
+
+        <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => refetch()} title="Refresh">
           <RefreshCw className="w-4 h-4" />
         </Button>
       </div>
@@ -155,7 +209,7 @@ export default function Meetings() {
             <div key={i} className="h-20 rounded-lg bg-card animate-pulse" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : meetings.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
           <CalendarDays className="w-12 h-12 mx-auto mb-3 opacity-30" />
           <p className="font-medium">No meetings found</p>
@@ -163,9 +217,11 @@ export default function Meetings() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map((m) => {
+          {meetings.map((m) => {
             const StatusIcon = STATUS_ICONS[m.status] ?? Calendar;
-            const sync = SYNC_BADGES[m.calendarSyncStatus] ?? SYNC_BADGES.none;
+            const syncKey = (m.calendarSyncStatus as SyncState) in SYNC_BADGES ? m.calendarSyncStatus as SyncState : "none";
+            const sync = SYNC_BADGES[syncKey];
+            const SyncIcon = sync.icon;
             return (
               <Card
                 key={m.id}
@@ -211,14 +267,25 @@ export default function Meetings() {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                       <Badge variant="outline" className={`text-[10px] uppercase ${STATUS_COLORS[m.status]}`}>
                         {m.status}
                       </Badge>
                       <Badge variant="outline" className={`text-[10px] hidden md:flex items-center gap-1 ${sync.class}`}>
-                        {m.calendarSyncStatus === "synced" ? <CheckCircle2 className="w-2.5 h-2.5" /> : m.calendarSyncStatus === "failed" ? <AlertCircle className="w-2.5 h-2.5" /> : null}
+                        {SyncIcon && <SyncIcon className="w-2.5 h-2.5" />}
                         {sync.label}
                       </Badge>
+                      {m.calendarSyncStatus === "failed" && m.status === "confirmed" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[10px] px-2 text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
+                          onClick={(e) => handleRetrySync(e, m)}
+                          disabled={syncMeeting.isPending}
+                        >
+                          <RefreshCw className="w-3 h-3 mr-1" /> Retry
+                        </Button>
+                      )}
                       <ChevronRight className="w-4 h-4 text-muted-foreground" />
                     </div>
                   </div>

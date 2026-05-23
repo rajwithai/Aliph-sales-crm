@@ -5,7 +5,10 @@ const ALGORITHM = "aes-256-gcm";
 let _key: Buffer | null = null;
 function getKey(): Buffer {
   if (!_key) {
-    const secret = process.env.SESSION_SECRET ?? "aliph_dev_fallback_key_not_for_production";
+    const secret = process.env.SESSION_SECRET;
+    if (!secret) {
+      throw new Error("SESSION_SECRET env var is required for calendar token encryption. Set it before starting the server.");
+    }
     _key = scryptSync(secret, "aliph_calendar_token_salt_v1", 32) as Buffer;
   }
   return _key;

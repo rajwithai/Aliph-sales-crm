@@ -595,6 +595,11 @@ export default function LeadDetail() {
                             <XCircle className="w-2.5 h-2.5" /> Sync failed
                           </Badge>
                         )}
+                        {m.calendarSyncStatus === "none" && (
+                          <Badge variant="outline" className="text-[10px] text-muted-foreground border-border/60 flex items-center gap-1">
+                            Not connected
+                          </Badge>
+                        )}
 
                         {m.status !== "confirmed" && m.status !== "cancelled" && m.status !== "completed" && (
                           <Button size="sm" variant="outline"
