@@ -829,7 +829,59 @@ paths:
                 items:
                   $ref: "#/components/schemas/FollowupItem"
 
+  # Calendar webhook receivers (no user auth — called by Google/Microsoft)
+  /auth/google/webhook:
+    post:
+      operationId: googleCalendarWebhook
+      tags: [integrations]
+      summary: Receive Google Calendar push notifications
+      description: |
+        Called by Google when a watched calendar changes. Identifies the user
+        from the X-Goog-Channel-Token header and triggers a pull-poll to
+        reconcile any meeting changes.
+      responses:
+        "200":
+          description: Acknowledged
+
+  /auth/microsoft/webhook:
+    post:
+      operationId: microsoftCalendarWebhook
+      tags: [integrations]
+      summary: Receive Microsoft Graph change notifications
+      description: |
+        Called by Microsoft Graph when a subscribed calendar changes.
+        Also handles the initial subscription validation handshake.
+      parameters:
+        - name: validationToken
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Microsoft subscription validation token
+      responses:
+        "200":
+          description: Validation acknowledged (subscription handshake)
+        "202":
+          description: Notification acknowledged
+
   # Calendar Integrations
+  /integrations/calendar/poll:
+    post:
+      operationId: pollCalendar
+      tags: [integrations]
+      summary: Pull external calendar changes for the current user
+      description: |
+        Immediately checks Google Calendar and/or Microsoft 365 for any
+        meetings that were rescheduled or deleted externally, and updates
+        the LCC accordingly.
+      responses:
+        "200":
+          description: Poll complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarPollResult"
+
   /integrations/calendar/setup-info:
     get:
       operationId: getCalendarSetupInfo
@@ -1348,6 +1400,19 @@ components:
           type: boolean
         email:
           type: ["string", "null"]
+
+    CalendarPollResult:
+      type: object
+      required: [message, updated, cancelled]
+      properties:
+        message:
+          type: string
+        updated:
+          type: integer
+          description: Number of meetings whose scheduled time was updated from the external calendar
+        cancelled:
+          type: integer
+          description: Number of meetings marked cancelled because they were deleted in the external calendar
 
     # Comment
     Comment:

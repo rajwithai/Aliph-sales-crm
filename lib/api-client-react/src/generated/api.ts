@@ -23,6 +23,7 @@ import type {
   Activity,
   AuthResponse,
   CalendarIntegration,
+  CalendarPollResult,
   CalendarSetupInfo,
   Comment,
   CommentInput,
@@ -47,6 +48,7 @@ import type {
   MeetingNoteUpdate,
   MeetingWithLead,
   MessageResponse,
+  MicrosoftCalendarWebhookParams,
   OwnerGroup,
   QuickOutcomeInput,
   RecommendedAction,
@@ -2848,6 +2850,234 @@ export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups
 
 
 
+
+export const getGoogleCalendarWebhookUrl = () => {
+
+
+
+
+  return `/api/auth/google/webhook`
+}
+
+/**
+ * Called by Google when a watched calendar changes. Identifies the user
+from the X-Goog-Channel-Token header and triggers a pull-poll to
+reconcile any meeting changes.
+
+ * @summary Receive Google Calendar push notifications
+ */
+export const googleCalendarWebhook = async ( options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getGoogleCalendarWebhookUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getGoogleCalendarWebhookMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleCalendarWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof googleCalendarWebhook>>, TError,void, TContext> => {
+
+const mutationKey = ['googleCalendarWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleCalendarWebhook>>, void> = () => {
+
+
+          return  googleCalendarWebhook(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GoogleCalendarWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof googleCalendarWebhook>>>
+
+    export type GoogleCalendarWebhookMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Receive Google Calendar push notifications
+ */
+export const useGoogleCalendarWebhook = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleCalendarWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof googleCalendarWebhook>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getGoogleCalendarWebhookMutationOptions(options));
+    }
+
+export const getMicrosoftCalendarWebhookUrl = (params?: MicrosoftCalendarWebhookParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/microsoft/webhook?${stringifiedParams}` : `/api/auth/microsoft/webhook`
+}
+
+/**
+ * Called by Microsoft Graph when a subscribed calendar changes.
+Also handles the initial subscription validation handshake.
+
+ * @summary Receive Microsoft Graph change notifications
+ */
+export const microsoftCalendarWebhook = async (params?: MicrosoftCalendarWebhookParams, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getMicrosoftCalendarWebhookUrl(params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMicrosoftCalendarWebhookMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof microsoftCalendarWebhook>>, TError,{params?: MicrosoftCalendarWebhookParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof microsoftCalendarWebhook>>, TError,{params?: MicrosoftCalendarWebhookParams}, TContext> => {
+
+const mutationKey = ['microsoftCalendarWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof microsoftCalendarWebhook>>, {params?: MicrosoftCalendarWebhookParams}> = (props) => {
+          const {params} = props ?? {};
+
+          return  microsoftCalendarWebhook(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MicrosoftCalendarWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof microsoftCalendarWebhook>>>
+
+    export type MicrosoftCalendarWebhookMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Receive Microsoft Graph change notifications
+ */
+export const useMicrosoftCalendarWebhook = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof microsoftCalendarWebhook>>, TError,{params?: MicrosoftCalendarWebhookParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof microsoftCalendarWebhook>>,
+        TError,
+        {params?: MicrosoftCalendarWebhookParams},
+        TContext
+      > => {
+      return useMutation(getMicrosoftCalendarWebhookMutationOptions(options));
+    }
+
+export const getPollCalendarUrl = () => {
+
+
+
+
+  return `/api/integrations/calendar/poll`
+}
+
+/**
+ * Immediately checks Google Calendar and/or Microsoft 365 for any
+meetings that were rescheduled or deleted externally, and updates
+the LCC accordingly.
+
+ * @summary Pull external calendar changes for the current user
+ */
+export const pollCalendar = async ( options?: RequestInit): Promise<CalendarPollResult> => {
+
+  return customFetch<CalendarPollResult>(getPollCalendarUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getPollCalendarMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pollCalendar>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pollCalendar>>, TError,void, TContext> => {
+
+const mutationKey = ['pollCalendar'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pollCalendar>>, void> = () => {
+
+
+          return  pollCalendar(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PollCalendarMutationResult = NonNullable<Awaited<ReturnType<typeof pollCalendar>>>
+
+    export type PollCalendarMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Pull external calendar changes for the current user
+ */
+export const usePollCalendar = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pollCalendar>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof pollCalendar>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getPollCalendarMutationOptions(options));
+    }
 
 export const getGetCalendarSetupInfoUrl = () => {
 

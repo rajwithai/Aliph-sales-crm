@@ -1240,6 +1240,31 @@ export const ListFollowupsResponse = zod.array(ListFollowupsResponseItem)
 
 
 /**
+ * Called by Microsoft Graph when a subscribed calendar changes.
+Also handles the initial subscription validation handshake.
+
+ * @summary Receive Microsoft Graph change notifications
+ */
+export const MicrosoftCalendarWebhookQueryParams = zod.object({
+  "validationToken": zod.coerce.string().optional().describe('Microsoft subscription validation token')
+})
+
+
+/**
+ * Immediately checks Google Calendar and/or Microsoft 365 for any
+meetings that were rescheduled or deleted externally, and updates
+the LCC accordingly.
+
+ * @summary Pull external calendar changes for the current user
+ */
+export const PollCalendarResponse = zod.object({
+  "message": zod.string(),
+  "updated": zod.number().describe('Number of meetings whose scheduled time was updated from the external calendar'),
+  "cancelled": zod.number().describe('Number of meetings marked cancelled because they were deleted in the external calendar')
+})
+
+
+/**
  * @summary Get calendar OAuth setup info (redirect URIs and credential status)
  */
 export const GetCalendarSetupInfoResponse = zod.object({

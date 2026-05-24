@@ -3,7 +3,13 @@ import { db, calendarIntegrationsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { google } from "googleapis";
 import { requireAuth } from "../lib/auth";
-import { getGoogleRedirectUri, getMicrosoftRedirectUri } from "../lib/calendar-sync";
+import {
+  getGoogleRedirectUri,
+  getMicrosoftRedirectUri,
+  pollCalendarChangesForUser,
+  setupGoogleWebhookForUser,
+  setupMicrosoftSubscriptionForUser,
+} from "../lib/calendar-sync";
 import { encryptToken, createOAuthNonce, consumeOAuthNonce } from "../lib/encryption";
 
 const router = Router();
@@ -22,6 +28,8 @@ function getFrontendBase(): string {
   if (domains) return `https://${domains.split(",")[0]}`;
   return "http://localhost:80";
 }
+
+// ─── Google OAuth ─────────────────────────────────────────────────────────────
 
 router.get("/auth/google/connect", requireAuth, (req, res): void => {
   const oauth2Client = getGoogleOAuth2Client();
@@ -79,11 +87,16 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
       email: userInfo.email ?? null,
     });
 
+    // Register push notifications channel (best-effort; polling covers if this fails)
+    setupGoogleWebhookForUser(userId, req.log).catch(() => {});
+
     res.redirect(`${frontendBase}/settings?calendar_connected=google`);
   } catch {
     res.redirect(`${frontendBase}/settings?calendar_error=google`);
   }
 });
+
+// ─── Microsoft OAuth ──────────────────────────────────────────────────────────
 
 router.get("/auth/microsoft/connect", requireAuth, (req, res): void => {
   const clientId = process.env.MICROSOFT_CLIENT_ID;
@@ -160,11 +173,88 @@ router.get("/auth/microsoft/callback", async (req, res): Promise<void> => {
       email: meData.mail ?? meData.userPrincipalName ?? null,
     });
 
+    // Register Graph change notification subscription (best-effort; polling covers if this fails)
+    setupMicrosoftSubscriptionForUser(userId, req.log).catch(() => {});
+
     res.redirect(`${frontendBase}/settings?calendar_connected=microsoft`);
   } catch {
     res.redirect(`${frontendBase}/settings?calendar_error=microsoft`);
   }
 });
+
+// ─── Google push-notification webhook ────────────────────────────────────────
+// Google calls this URL when anything in the user's primary calendar changes.
+// We identify the user from the channel token we set during registration,
+// then trigger a targeted poll to reconcile any differences.
+
+router.post("/auth/google/webhook", async (req, res): Promise<void> => {
+  // Acknowledge immediately — Google requires a fast response
+  res.status(200).end();
+
+  const resourceState = req.headers["x-goog-resource-state"] as string | undefined;
+  if (resourceState === "sync") return; // Initial handshake notification, nothing to reconcile
+
+  const token = req.headers["x-goog-channel-token"] as string | undefined;
+  if (!token?.startsWith("user-")) {
+    req.log.warn({ token }, "Google webhook: unrecognised channel token");
+    return;
+  }
+
+  const userId = parseInt(token.slice("user-".length), 10);
+  if (isNaN(userId) || userId <= 0) return;
+
+  req.log.info({ userId, resourceState }, "Google calendar webhook received — polling for changes");
+  try {
+    const result = await pollCalendarChangesForUser(userId, req.log);
+    if (result.updated > 0 || result.cancelled > 0) {
+      req.log.info({ userId, ...result }, "Google webhook: meetings updated from poll");
+    }
+  } catch (err) {
+    req.log.warn({ err, userId }, "Google webhook: poll failed");
+  }
+});
+
+// ─── Microsoft Graph change-notification webhook ──────────────────────────────
+// Microsoft first sends a validation request (GET/POST with validationToken query param),
+// then sends JSON notifications for calendar event changes.
+
+router.post("/auth/microsoft/webhook", async (req, res): Promise<void> => {
+  // Validation handshake: respond with the token as plain text
+  const validationToken = req.query["validationToken"] as string | undefined;
+  if (validationToken) {
+    res.status(200).contentType("text/plain").send(validationToken);
+    return;
+  }
+
+  // Acknowledge quickly (MS requires < 3 s)
+  res.status(202).end();
+
+  const notifications = (req.body as { value?: Array<{ clientState?: string; changeType?: string }> })?.value;
+  if (!Array.isArray(notifications) || notifications.length === 0) return;
+
+  const userIds = new Set<number>();
+  for (const n of notifications) {
+    const state = n.clientState;
+    if (typeof state === "string" && state.startsWith("lcc-")) {
+      const uid = parseInt(state.slice("lcc-".length), 10);
+      if (!isNaN(uid) && uid > 0) userIds.add(uid);
+    }
+  }
+
+  for (const userId of userIds) {
+    req.log.info({ userId }, "Microsoft webhook received — polling for changes");
+    try {
+      const result = await pollCalendarChangesForUser(userId, req.log);
+      if (result.updated > 0 || result.cancelled > 0) {
+        req.log.info({ userId, ...result }, "Microsoft webhook: meetings updated from poll");
+      }
+    } catch (err) {
+      req.log.warn({ err, userId }, "Microsoft webhook: poll failed");
+    }
+  }
+});
+
+// ─── Calendar setup info ──────────────────────────────────────────────────────
 
 router.get("/integrations/calendar/setup-info", requireAuth, (req, res): void => {
   res.json({
@@ -174,6 +264,23 @@ router.get("/integrations/calendar/setup-info", requireAuth, (req, res): void =>
     microsoftConfigured: !!(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET),
   });
 });
+
+// ─── Manual poll trigger ──────────────────────────────────────────────────────
+// Lets the frontend (or a cron caller) trigger an immediate pull from the
+// connected calendars for the authenticated user.
+
+router.post("/integrations/calendar/poll", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.user!.id;
+  try {
+    const result = await pollCalendarChangesForUser(userId, req.log);
+    res.json({ message: "Calendar poll complete", updated: result.updated, cancelled: result.cancelled });
+  } catch (err) {
+    req.log.error({ err }, "Manual calendar poll failed");
+    res.status(500).json({ error: "Calendar poll failed" });
+  }
+});
+
+// ─── Connected integrations list ─────────────────────────────────────────────
 
 router.get("/integrations/calendar", requireAuth, async (req, res): Promise<void> => {
   const integrations = await db.select().from(calendarIntegrationsTable)

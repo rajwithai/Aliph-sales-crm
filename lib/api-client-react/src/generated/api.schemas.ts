@@ -425,6 +425,14 @@ export interface CalendarIntegration {
   email?: string | null;
 }
 
+export interface CalendarPollResult {
+  message: string;
+  /** Number of meetings whose scheduled time was updated from the external calendar */
+  updated: number;
+  /** Number of meetings marked cancelled because they were deleted in the external calendar */
+  cancelled: number;
+}
+
 export interface CommentInput {
   text: string;
 }
@@ -596,4 +604,11 @@ export const ListFollowupsFilter = {
   hot: 'hot',
   'no-action': 'no-action',
 } as const;
+
+export type MicrosoftCalendarWebhookParams = {
+/**
+ * Microsoft subscription validation token
+ */
+validationToken?: string;
+};
 
