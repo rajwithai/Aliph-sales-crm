@@ -241,6 +241,7 @@ export default function LeadDetail() {
   const [newComment, setNewComment] = useState("");
   const [newCommitment, setNewCommitment] = useState("");
   const [newCommitmentDue, setNewCommitmentDue] = useState("");
+  const [retryingSyncIds, setRetryingSyncIds] = useState<Set<number>>(new Set());
 
   const { data: lead, isLoading } = useGetLead(leadId, {
     query: { enabled: !!leadId, queryKey: getGetLeadQueryKey(leadId) },
@@ -360,9 +361,17 @@ export default function LeadDetail() {
   };
 
   const handleRetrySync = (meetingId: number) => {
+    setRetryingSyncIds(prev => new Set([...prev, meetingId]));
     syncMeeting.mutate({ leadId, id: meetingId }, {
-      onSuccess: () => { refetch(); toast({ title: "Calendar sync re-triggered" }); },
-      onError: () => toast({ title: "Sync failed — check calendar credentials in Settings", variant: "destructive" }),
+      onSuccess: () => {
+        setRetryingSyncIds(prev => { const next = new Set(prev); next.delete(meetingId); return next; });
+        refetch();
+        toast({ title: "Calendar sync re-triggered" });
+      },
+      onError: () => {
+        setRetryingSyncIds(prev => { const next = new Set(prev); next.delete(meetingId); return next; });
+        toast({ title: "Sync failed — check calendar credentials in Settings", variant: "destructive" });
+      },
     });
   };
 
@@ -606,21 +615,23 @@ export default function LeadDetail() {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <Badge variant="outline" className={`uppercase text-[10px] ${MEETING_STATUS_STYLES[m.status] ?? ""}`}>{m.status}</Badge>
 
-                        {m.calendarSyncStatus === "synced" && (
+                        {retryingSyncIds.has(m.id) ? (
+                          <Badge variant="outline" className="text-[10px] text-blue-400 border-blue-400/30 bg-blue-400/10 flex items-center gap-1">
+                            <RefreshCw className="w-2.5 h-2.5 animate-spin" /> Syncing…
+                          </Badge>
+                        ) : m.calendarSyncStatus === "synced" ? (
                           <Badge variant="outline" className="text-[10px] text-emerald-400 border-emerald-400/30 bg-emerald-400/10 flex items-center gap-1">
                             <CheckCircle2 className="w-2.5 h-2.5" /> Synced
                           </Badge>
-                        )}
-                        {m.calendarSyncStatus === "failed" && (
+                        ) : m.calendarSyncStatus === "failed" ? (
                           <Badge variant="outline" className="text-[10px] text-red-400 border-red-400/30 bg-red-400/10 flex items-center gap-1">
                             <XCircle className="w-2.5 h-2.5" /> Sync failed
                           </Badge>
-                        )}
-                        {m.calendarSyncStatus === "none" && (
+                        ) : m.calendarSyncStatus === "none" ? (
                           <Badge variant="outline" className="text-[10px] text-muted-foreground border-border/60 flex items-center gap-1">
-                            Not connected
+                            Not synced
                           </Badge>
-                        )}
+                        ) : null}
 
                         {m.status !== "confirmed" && m.status !== "cancelled" && m.status !== "completed" && (
                           <Button size="sm" variant="outline"
@@ -629,7 +640,7 @@ export default function LeadDetail() {
                             <CheckCircle2 className="w-3 h-3 mr-1" /> Confirm
                           </Button>
                         )}
-                        {m.calendarSyncStatus === "failed" && m.status === "confirmed" && (
+                        {m.calendarSyncStatus === "failed" && m.status === "confirmed" && !retryingSyncIds.has(m.id) && (
                           <Button size="sm" variant="outline"
                             className="h-6 text-[10px] text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
                             onClick={() => handleRetrySync(m.id)} disabled={syncMeeting.isPending}>
