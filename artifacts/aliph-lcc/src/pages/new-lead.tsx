@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { DatePicker } from "@/components/date-picker";
 
 const schema = z.object({
   fullName: z.string().min(1, "Name is required"),
@@ -237,7 +238,9 @@ export default function NewLead() {
                 <FormField control={form.control} name="nextFollowupDate" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Follow-up Date</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
+                    <FormControl>
+                      <DatePicker value={field.value} onChange={field.onChange} placeholder="Pick a date" />
+                    </FormControl>
                   </FormItem>
                 )} />
               </div>

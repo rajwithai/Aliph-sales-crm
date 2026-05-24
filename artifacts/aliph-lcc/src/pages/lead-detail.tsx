@@ -44,6 +44,7 @@ import {
   FileText, MessageSquare, Target, Activity, Edit2, Link2,
   RefreshCw, XCircle,
 } from "lucide-react";
+import { DatePicker } from "@/components/date-picker";
 
 const STAGES = [
   "New Contact",
@@ -142,7 +143,13 @@ function MeetingForm({
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="meetingDate" render={({ field }) => (
-            <FormItem><FormLabel>Date *</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem>
+              <FormLabel>Date *</FormLabel>
+              <FormControl>
+                <DatePicker value={field.value} onChange={field.onChange} placeholder="Select date" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
           )} />
           <FormField control={form.control} name="scheduledAt" render={({ field }) => (
             <FormItem><FormLabel>Time (optional)</FormLabel><FormControl><Input type="datetime-local" {...field} /></FormControl></FormItem>
@@ -759,7 +766,7 @@ export default function LeadDetail() {
             <Input placeholder="New commitment or action item…" value={newCommitment}
               onChange={(e) => setNewCommitment(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") onAddCommitment(); }} className="flex-1" />
-            <Input type="date" value={newCommitmentDue} onChange={(e) => setNewCommitmentDue(e.target.value)} className="w-36" />
+            <DatePicker value={newCommitmentDue} onChange={setNewCommitmentDue} placeholder="Due date" className="w-40" />
             <Button onClick={onAddCommitment} disabled={!newCommitment.trim()} size="sm"><Plus className="w-4 h-4" /></Button>
           </div>
         </TabsContent>
@@ -805,7 +812,12 @@ export default function LeadDetail() {
                   <FormItem><FormLabel>City</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
                 )} />
                 <FormField control={editLeadForm.control} name="nextFollowupDate" render={({ field }) => (
-                  <FormItem><FormLabel>Follow-up Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl></FormItem>
+                  <FormItem>
+                    <FormLabel>Follow-up Date</FormLabel>
+                    <FormControl>
+                      <DatePicker value={field.value} onChange={field.onChange} placeholder="Pick a date" />
+                    </FormControl>
+                  </FormItem>
                 )} />
               </div>
               <FormField control={editLeadForm.control} name="nextAction" render={({ field }) => (
