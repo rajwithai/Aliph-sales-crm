@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/mobile/"
+title = "Aliph LCC Mobile"
+version = "1.0.0"
+id = "artifacts/aliph-mobile"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/mobile/" ]
+localPort = 25488
+
+[services.development]
+run = "pnpm --filter @workspace/aliph-mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/aliph-mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/aliph-mobile", "run", "serve" ]
+
+[services.env]
+PORT = "25488"
+BASE_PATH = "/mobile/"

@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "Qnja4mlKB6ha3uaa9LZ9p"
+uri = "file://artifacts/aliph-mobile/assets/images/icon.png"
+type = "image"
+title = "generated_image"
