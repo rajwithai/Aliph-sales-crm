@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { useTheme } from "@/components/theme-provider";
 import { Link, useLocation } from "wouter";
 import {
   LogOut, LayoutDashboard, Target, Users, Trello,
   CalendarClock, Bell, BarChart3, Settings, ShieldAlert, Menu, CalendarDays,
+  Sun, Moon,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { QuickAddLead } from "./quick-add-lead";
@@ -52,6 +54,7 @@ function NavList({ items, location, onNavigate }: {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -85,9 +88,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <span className="text-sm font-medium truncate">{user.name}</span>
               <span className="text-xs text-muted-foreground capitalize">{user.role}</span>
             </div>
-            <Button variant="ghost" size="icon" onClick={logout} title="Log out">
-              <LogOut className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </Button>
+              <Button variant="ghost" size="icon" onClick={logout} title="Log out">
+                <LogOut className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         </div>
       </aside>

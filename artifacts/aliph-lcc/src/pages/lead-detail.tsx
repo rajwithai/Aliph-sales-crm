@@ -14,6 +14,7 @@ import {
   useCreateCommitment,
   useUpdateCommitment,
   useDeleteLead,
+  useListUsers,
   getGetLeadQueryKey,
   getListLeadsQueryKey,
   QuickOutcomeInputOutcome,
@@ -89,6 +90,7 @@ const editSchema = z.object({
   leadType: z.string().min(1),
   relationshipValue: z.string().min(1),
   ownerId: z.coerce.number().min(1),
+  source: z.string().optional(),
   nextAction: z.string().optional(),
   nextFollowupDate: z.string().optional(),
   phone: z.string().optional(),
@@ -258,6 +260,7 @@ export default function LeadDetail() {
   const createComment = useCreateComment();
   const createCommitment = useCreateCommitment();
   const updateCommitment = useUpdateCommitment();
+  const { data: users } = useListUsers();
 
   const editLeadForm = useForm<z.infer<typeof editSchema>>({ resolver: zodResolver(editSchema) });
   const createMeetingForm = useForm<z.infer<typeof meetingNoteSchema>>({
@@ -284,7 +287,8 @@ export default function LeadDetail() {
       fullName: lead.fullName, organization: lead.organization, role: lead.role,
       priority: lead.priority as any, temperature: lead.temperature,
       leadType: lead.leadType, relationshipValue: lead.relationshipValue,
-      ownerId: lead.ownerId, nextAction: lead.nextAction ?? "",
+      ownerId: lead.ownerId, source: (lead as any).source ?? "",
+      nextAction: lead.nextAction ?? "",
       nextFollowupDate: lead.nextFollowupDate ?? "", phone: lead.phone ?? "",
       email: lead.email ?? "", linkedinUrl: lead.linkedinUrl ?? "",
       city: lead.city ?? "", notes: lead.notes ?? "",
@@ -776,57 +780,206 @@ export default function LeadDetail() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Lead</DialogTitle></DialogHeader>
           <Form {...editLeadForm}>
-            <form onSubmit={editLeadForm.handleSubmit(onEditLeadSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={editLeadForm.control} name="fullName" render={({ field }) => (
-                  <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="organization" render={({ field }) => (
-                  <FormItem><FormLabel>Organization</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="role" render={({ field }) => (
-                  <FormItem><FormLabel>Role</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="priority" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Priority</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>{["hot","warm","normal","low"].map(p => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="temperature" render={({ field }) => (
-                  <FormItem><FormLabel>Temperature (1-5)</FormLabel><FormControl><Input type="number" min={1} max={5} {...field} /></FormControl></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="estimatedValue" render={({ field }) => (
-                  <FormItem><FormLabel>Est. Value (SAR)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="email" render={({ field }) => (
-                  <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="phone" render={({ field }) => (
-                  <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="city" render={({ field }) => (
-                  <FormItem><FormLabel>City</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
-                )} />
-                <FormField control={editLeadForm.control} name="nextFollowupDate" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Follow-up Date</FormLabel>
-                    <FormControl>
-                      <DatePicker value={field.value} onChange={field.onChange} placeholder="Pick a date" />
-                    </FormControl>
-                  </FormItem>
-                )} />
+            <form onSubmit={editLeadForm.handleSubmit(onEditLeadSubmit)} className="space-y-5">
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Contact Info</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={editLeadForm.control} name="fullName" render={({ field }) => (
+                    <FormItem><FormLabel>Full Name *</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="organization" render={({ field }) => (
+                    <FormItem><FormLabel>Organization *</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="role" render={({ field }) => (
+                    <FormItem><FormLabel>Role / Title *</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="city" render={({ field }) => (
+                    <FormItem><FormLabel>City</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="email" render={({ field }) => (
+                    <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="phone" render={({ field }) => (
+                    <FormItem><FormLabel>Phone / WhatsApp</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="linkedinUrl" render={({ field }) => (
+                    <FormItem className="col-span-2"><FormLabel>LinkedIn URL</FormLabel><FormControl><Input placeholder="https://linkedin.com/in/…" {...field} /></FormControl></FormItem>
+                  )} />
+                </div>
               </div>
-              <FormField control={editLeadForm.control} name="nextAction" render={({ field }) => (
-                <FormItem><FormLabel>Next Action</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
-              )} />
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Pipeline Classification</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={editLeadForm.control} name="priority" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Priority</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="hot">🔴 Hot</SelectItem>
+                          <SelectItem value="warm">🟡 Warm</SelectItem>
+                          <SelectItem value="normal">🔵 Normal</SelectItem>
+                          <SelectItem value="low">⚪ Low</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="temperature" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Temperature (1–5)</FormLabel>
+                      <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value)}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {[1,2,3,4,5].map(n => <SelectItem key={n} value={String(n)}>{n} {"🔥".repeat(n)}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="leadType" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Lead Type *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="Enterprise Prospect">Enterprise Prospect</SelectItem>
+                          <SelectItem value="Investor">Investor</SelectItem>
+                          <SelectItem value="Government / Semi-Government">Gov / Semi-Gov</SelectItem>
+                          <SelectItem value="Strategic Partner">Strategic Partner</SelectItem>
+                          <SelectItem value="Consultant">Consultant</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="relationshipValue" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Relationship Value *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="Can become client">Can become client</SelectItem>
+                          <SelectItem value="Can introduce client">Can introduce client</SelectItem>
+                          <SelectItem value="Can influence decision">Can influence decision</SelectItem>
+                          <SelectItem value="Can invest">Can invest</SelectItem>
+                          <SelectItem value="Can partner">Can partner</SelectItem>
+                          <SelectItem value="Low value">Low value</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="ownerId" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Owner *</FormLabel>
+                      <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value)}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select owner" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {users?.map(u => <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="source" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Source</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="How did you meet?" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="LinkedIn">LinkedIn</SelectItem>
+                          <SelectItem value="Referral">Referral</SelectItem>
+                          <SelectItem value="Event / Conference">Event / Conference</SelectItem>
+                          <SelectItem value="Cold Outreach">Cold Outreach</SelectItem>
+                          <SelectItem value="Inbound">Inbound</SelectItem>
+                          <SelectItem value="Partnership">Partnership</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Opportunity Details</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={editLeadForm.control} name="opportunityType" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Opportunity Type</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="AI Solutions">AI Solutions</SelectItem>
+                          <SelectItem value="Consulting">Consulting</SelectItem>
+                          <SelectItem value="Investment">Investment</SelectItem>
+                          <SelectItem value="Partnership">Partnership</SelectItem>
+                          <SelectItem value="Product License">Product License</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="estimatedValue" render={({ field }) => (
+                    <FormItem><FormLabel>Est. Value (SAR)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="decisionRole" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Decision Role</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="Decision Maker">Decision Maker</SelectItem>
+                          <SelectItem value="Influencer">Influencer</SelectItem>
+                          <SelectItem value="Champion">Champion</SelectItem>
+                          <SelectItem value="Gatekeeper">Gatekeeper</SelectItem>
+                          <SelectItem value="End User">End User</SelectItem>
+                          <SelectItem value="Unknown">Unknown</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="influenceLevel" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Influence Level</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select level" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="High">High</SelectItem>
+                          <SelectItem value="Medium">Medium</SelectItem>
+                          <SelectItem value="Low">Low</SelectItem>
+                          <SelectItem value="Unknown">Unknown</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Next Steps</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={editLeadForm.control} name="nextAction" render={({ field }) => (
+                    <FormItem className="col-span-2"><FormLabel>Next Action</FormLabel><FormControl><Input placeholder="e.g. Send proposal by Thursday" {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={editLeadForm.control} name="nextFollowupDate" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Follow-up Date</FormLabel>
+                      <FormControl>
+                        <DatePicker value={field.value} onChange={field.onChange} placeholder="Pick a date" />
+                      </FormControl>
+                    </FormItem>
+                  )} />
+                </div>
+              </div>
+
               <FormField control={editLeadForm.control} name="notes" render={({ field }) => (
                 <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea className="min-h-[80px]" {...field} /></FormControl></FormItem>
               )} />
-              <div className="flex justify-end gap-2 pt-2">
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={updateLead.isPending}>{updateLead.isPending ? "Saving…" : "Save Changes"}</Button>
               </div>
