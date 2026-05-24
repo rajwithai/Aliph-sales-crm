@@ -102,7 +102,10 @@ export default function Leads() {
   };
 
   const handleExport = () => {
-    if (!leads || leads.length === 0) return;
+    if (!filtered || filtered.length === 0) {
+      toast({ title: "Nothing to export", description: "No leads match the current filters.", variant: "destructive" });
+      return;
+    }
     const rows = filtered.map((l) => ({
       "Name": l.fullName,
       "Organization": l.organization,
