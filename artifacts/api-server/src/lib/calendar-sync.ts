@@ -35,6 +35,58 @@ function createGoogleOAuth2Client() {
 const googleWebhookChannels = new Map<number, { channelId: string; resourceId: string; expiresAt: number }>();
 const microsoftSubscriptions = new Map<number, { subscriptionId: string; expiresAt: number }>();
 
+// ─── Google token refresh helper ─────────────────────────────────────────────
+
+async function getGoogleAccessToken(
+  integration: { accessToken: string; refreshToken: string | null; tokenExpiresAt: string | null; userId: number },
+  log?: Logger
+): Promise<string | null> {
+  let accessToken = decryptToken(integration.accessToken);
+  const expiresAt = integration.tokenExpiresAt ? new Date(integration.tokenExpiresAt).getTime() : 0;
+
+  if (Date.now() >= expiresAt - 60000 && integration.refreshToken) {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    if (clientId && clientSecret) {
+      try {
+        const params = new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "refresh_token",
+          refresh_token: decryptToken(integration.refreshToken),
+        });
+        const resp = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString(),
+        });
+        if (resp.ok) {
+          const data = await resp.json() as { access_token: string; expires_in: number; refresh_token?: string };
+          accessToken = data.access_token;
+          const newExpiry = new Date(Date.now() + data.expires_in * 1000).toISOString();
+          await db.update(calendarIntegrationsTable)
+            .set({
+              accessToken: encryptToken(data.access_token),
+              tokenExpiresAt: newExpiry,
+              refreshToken: data.refresh_token ? encryptToken(data.refresh_token) : integration.refreshToken,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(calendarIntegrationsTable.userId, integration.userId), eq(calendarIntegrationsTable.provider, "google")));
+        } else {
+          const errText = await resp.text();
+          log?.warn({ userId: integration.userId, status: resp.status, err: errText }, "Google token refresh failed");
+          return null;
+        }
+      } catch (err) {
+        log?.warn({ err, userId: integration.userId }, "Google token refresh failed");
+        return null;
+      }
+    }
+  }
+
+  return accessToken;
+}
+
 // ─── Microsoft token refresh helper ──────────────────────────────────────────
 
 async function getMicrosoftAccessToken(
@@ -368,17 +420,22 @@ export async function refreshExpiringWebhooks(log?: Logger): Promise<void> {
 // ─── Push/sync to calendar (existing, unchanged) ─────────────────────────────
 
 async function syncToGoogle(
-  integration: { accessToken: string; refreshToken: string | null; tokenExpiresAt: string | null },
+  integration: { accessToken: string; refreshToken: string | null; tokenExpiresAt: string | null; userId: number },
   meeting: { id: number; scheduledAt: string | null; duration: number | null; meetingDate: string; meetingType: string; meetingLink: string | null; location: string | null; outcome: string | null; googleEventId: string | null },
   lead: { fullName: string; organization: string },
   action: "create" | "update" | "delete",
   log?: Logger
-): Promise<{ eventId: string | null; success: boolean }> {
+): Promise<{ eventId: string | null; success: boolean; refreshFailed?: boolean }> {
   const oauth2Client = createGoogleOAuth2Client();
   if (!oauth2Client) return { eventId: null, success: false };
 
+  const accessToken = await getGoogleAccessToken(integration, log);
+  if (!accessToken) {
+    return { eventId: meeting.googleEventId, success: false, refreshFailed: true };
+  }
+
   oauth2Client.setCredentials({
-    access_token: decryptToken(integration.accessToken),
+    access_token: accessToken,
     refresh_token: integration.refreshToken ? decryptToken(integration.refreshToken) : undefined,
     expiry_date: integration.tokenExpiresAt ? new Date(integration.tokenExpiresAt).getTime() : undefined,
   });
@@ -506,12 +563,16 @@ export async function syncMeetingToCalendar(
   let microsoftEventId = meeting.microsoftEventId;
   let anySuccess = false;
   let anyFail = false;
+  let googleRefreshFailed = false;
 
   const googleInt = integrations.find((i) => i.provider === "google");
   if (googleInt) {
     const r = await syncToGoogle(googleInt, meeting, leadRow, action, log);
     if (r.success) { googleEventId = r.eventId; anySuccess = true; }
-    else anyFail = true;
+    else {
+      anyFail = true;
+      if (r.refreshFailed) googleRefreshFailed = true;
+    }
   }
 
   const msInt = integrations.find((i) => i.provider === "microsoft");
@@ -521,7 +582,16 @@ export async function syncMeetingToCalendar(
     else anyFail = true;
   }
 
-  const syncStatus = integrations.length === 0 ? "none" : anyFail && !anySuccess ? "failed" : anySuccess ? "synced" : "none";
+  // A token refresh failure is always "failed" — it cannot be masked by another provider succeeding
+  const syncStatus = integrations.length === 0
+    ? "none"
+    : googleRefreshFailed
+      ? "failed"
+      : anyFail && !anySuccess
+        ? "failed"
+        : anySuccess
+          ? "synced"
+          : "none";
 
   await db.update(meetingNotesTable)
     .set({ googleEventId, microsoftEventId, calendarSyncStatus: syncStatus })
